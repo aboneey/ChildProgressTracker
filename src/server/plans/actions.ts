@@ -1,0 +1,259 @@
+"use server";
+
+import { prisma } from "@/lib/db";
+import { getAppTimezone } from "@/lib/env";
+import { requireRole } from "@/server/auth/guards";
+import { reviewPlanEditable, reviewPlanTransition, type PlanAction } from "./states";
+import { calendarDate } from "@/server/children/profile";
+import { finishWrite, formText, SERIALIZABLE, type WriteResult } from "@/server/catalogues/flow";
+import {
+  monthLabel,
+  monthStartOf,
+  prefilledTherapist,
+  reviewPlanSave,
+  type LibraryGoal,
+  type SessionInput,
+} from "./rules";
+
+// Only a child's own specialist can create or change that child's plan. Administrators and
+// therapists have no access to plans. Every action checks this itself, because a server action is
+// a separate endpoint and can be called without loading the page.
+
+function planPath(childId: string): string {
+  return `/children/${childId}/plan`;
+}
+
+export async function createPlan(formData: FormData): Promise<void> {
+  const user = await requireRole(["SPECIALIST"]);
+  const childId = formText(formData, "childId");
+
+  await finishWrite(
+    planPath(childId),
+    () =>
+      prisma.$transaction(async (tx): Promise<WriteResult> => {
+        const child = await tx.child.findFirst({
+          where: { id: childId, specialistId: user.id },
+          select: {
+            id: true,
+            therapies: {
+              select: { therapyId: true, therapy: { select: { sortOrder: true } } },
+            },
+          },
+        });
+        if (!child) {
+          return { error: "That child was not found." };
+        }
+
+        const monthStart = monthStartOf(calendarDate(new Date(), getAppTimezone()));
+        if (!monthStart) {
+          return { error: "The date could not be read. Try again." };
+        }
+        const month = new Date(`${monthStart}T00:00:00.000Z`);
+
+        const existing = await tx.monthlyPlan.findUnique({
+          where: { childId_month: { childId, month } },
+          select: { id: true },
+        });
+        if (existing) {
+          return { notice: `The plan for ${monthLabel(monthStart)} is already open.` };
+        }
+        if (child.therapies.length === 0) {
+          return { error: "Enrol the child for at least one therapy before creating a plan." };
+        }
+
+        // One session per enrolled therapy. The therapist is filled in only when there is exactly
+        // one to choose from, so the specialist confirms the rest.
+        const pairings = await tx.childTherapist.findMany({
+          where: { childId },
+          select: { therapyId: true, userId: true },
+        });
+        await tx.monthlyPlan.create({
+          data: {
+            childId,
+            month,
+            createdById: user.id,
+            sessions: {
+              create: child.therapies.map((enrolment) => ({
+                therapyId: enrolment.therapyId,
+                therapistId: prefilledTherapist(enrolment.therapyId, pairings),
+                sortOrder: enrolment.therapy.sortOrder,
+              })),
+            },
+          },
+        });
+        return { notice: `Created the plan for ${monthLabel(monthStart)}.` };
+      }, SERIALIZABLE),
+    "This month's plan already exists.",
+  );
+}
+
+export async function savePlan(formData: FormData): Promise<void> {
+  const user = await requireRole(["SPECIALIST"]);
+  const planId = formText(formData, "planId");
+
+  // A plan that is not found, or that belongs to another specialist's child, goes back to the
+  // children list. Otherwise the message goes back to that child's plan.
+  const owned = await prisma.monthlyPlan.findUnique({
+    where: { id: planId },
+    select: { childId: true, child: { select: { specialistId: true } } },
+  });
+  const base = owned && owned.child.specialistId === user.id ? planPath(owned.childId) : "/children";
+
+  // The form posts one set of fields per session, named by the session id.
+  const submitted: SessionInput[] = formData.getAll("sessionId").map((value) => {
+    const id = String(value);
+    return {
+      id,
+      therapistId: String(formData.get(`therapist_${id}`) ?? ""),
+      focus: String(formData.get(`focus_${id}`) ?? ""),
+      goalIds: formData.getAll(`goal_${id}`).map(String),
+      customGoals: String(formData.get(`custom_${id}`) ?? ""),
+    };
+  });
+
+  await finishWrite(
+    base,
+    () =>
+      prisma.$transaction(async (tx): Promise<WriteResult> => {
+        const plan = await tx.monthlyPlan.findUnique({
+          where: { id: planId },
+          select: {
+            id: true,
+            childId: true,
+            status: true,
+            child: { select: { specialistId: true } },
+            sessions: {
+              select: {
+                id: true,
+                therapyId: true,
+                goals: { select: { goalId: true } },
+              },
+            },
+          },
+        });
+        if (!plan || plan.child.specialistId !== user.id) {
+          return { error: "That plan was not found." };
+        }
+        const locked = reviewPlanEditable(plan.status);
+        if (locked) {
+          return { error: locked };
+        }
+
+        const therapyIds = [...new Set(plan.sessions.map((session) => session.therapyId))];
+        const pairings = await tx.childTherapist.findMany({
+          where: { childId: plan.childId },
+          select: { therapyId: true, userId: true },
+        });
+        const library: LibraryGoal[] = therapyIds.length
+          ? await tx.therapyGoal.findMany({
+              where: {
+                therapyId: { in: therapyIds },
+                OR: [{ active: true }, { planGoals: { some: { planId: plan.id } } }],
+              },
+              select: { id: true, therapyId: true, title: true, active: true },
+            })
+          : [];
+
+        const reviewed = reviewPlanSave(
+          submitted,
+          plan.sessions.map((session) => ({
+            id: session.id,
+            therapyId: session.therapyId,
+            placedGoalIds: session.goals.flatMap((goal) => (goal.goalId ? [goal.goalId] : [])),
+          })),
+          pairings,
+          library,
+        );
+        if (reviewed.error) {
+          return { error: reviewed.error };
+        }
+
+        // Clear every goal in the plan first, so a goal can move between sessions in one save.
+        await tx.planSessionGoal.deleteMany({ where: { planId: plan.id } });
+        for (const update of reviewed.updates) {
+          await tx.planSession.update({
+            where: { id: update.id },
+            data: { therapistId: update.therapistId, focus: update.focus },
+          });
+          if (update.goals.length > 0) {
+            await tx.planSessionGoal.createMany({
+              data: update.goals.map((goal, index) => ({
+                planId: plan.id,
+                sessionId: update.id,
+                goalId: goal.goalId,
+                title: goal.title,
+                sortOrder: (index + 1) * 10,
+              })),
+            });
+          }
+        }
+        return { notice: "Plan saved." };
+      }, SERIALIZABLE),
+    "The plan has changed. Reload the page and try again.",
+  );
+}
+
+const PLAN_MESSAGES: Record<PlanAction, string> = {
+  approve: "Plan approved for the month.",
+  pause: "Plan paused. No new plan opens while it is paused.",
+  resume: "Plan resumed.",
+};
+
+// Only the child's own specialist can change a plan's status. Ownership is checked again inside the
+// transaction, so a status change cannot slip in after the page was loaded.
+async function changePlanStatus(specialistId: string, formData: FormData, action: PlanAction): Promise<void> {
+  const planId = formText(formData, "planId");
+
+  const owned = await prisma.monthlyPlan.findUnique({
+    where: { id: planId },
+    select: { childId: true, child: { select: { specialistId: true } } },
+  });
+  const base = owned && owned.child.specialistId === specialistId ? planPath(owned.childId) : "/children";
+
+  await finishWrite(
+    base,
+    () =>
+      prisma.$transaction(async (tx): Promise<WriteResult> => {
+        const plan = await tx.monthlyPlan.findUnique({
+          where: { id: planId },
+          select: {
+            status: true,
+            child: { select: { specialistId: true } },
+            sessions: { select: { therapistId: true } },
+          },
+        });
+        if (!plan || plan.child.specialistId !== specialistId) {
+          return { error: "That plan was not found." };
+        }
+        const withoutTherapist = plan.sessions.filter((session) => !session.therapistId).length;
+        const transition = reviewPlanTransition(plan.status, action, withoutTherapist);
+        if (transition.error || transition.next === null) {
+          return { error: transition.error };
+        }
+        await tx.monthlyPlan.update({
+          where: { id: planId },
+          data:
+            action === "approve"
+              ? { status: transition.next, approvedById: specialistId, approvedAt: new Date() }
+              : { status: transition.next },
+        });
+        return { notice: PLAN_MESSAGES[action] };
+      }, SERIALIZABLE),
+    "The plan changed. Reload the page and try again.",
+  );
+}
+
+export async function approvePlan(formData: FormData): Promise<void> {
+  const user = await requireRole(["SPECIALIST"]);
+  return changePlanStatus(user.id, formData, "approve");
+}
+
+export async function pausePlan(formData: FormData): Promise<void> {
+  const user = await requireRole(["SPECIALIST"]);
+  return changePlanStatus(user.id, formData, "pause");
+}
+
+export async function resumePlan(formData: FormData): Promise<void> {
+  const user = await requireRole(["SPECIALIST"]);
+  return changePlanStatus(user.id, formData, "resume");
+}

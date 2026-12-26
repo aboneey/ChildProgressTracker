@@ -1,0 +1,100 @@
+// Plan states, the directory's row states and actions, and the KPI counts (decisions D1, D10, D11).
+// No database or framework imports, so every rule can be tested on its own.
+//
+//   DRAFT   being prepared; not approved for the month
+//   ACTIVE  approved for the month
+//   PAUSED  set by the child's specialist; no new plan opens while paused
+//
+// "Rollover due" is not stored. It is derived: the child is active, has no plan this month, and had
+// an approved or paused plan last month.
+
+export type PlanState = "DRAFT" | "ACTIVE" | "PAUSED";
+
+export type DirectoryState = "inactive" | "draft" | "active" | "paused" | "rollover-due" | "none";
+export type DirectoryAction = "view-profile" | "setup-plan" | "open-plan" | "review";
+
+export function directoryState(input: {
+  childActive: boolean;
+  currentPlan: PlanState | null;
+  previousPlan: PlanState | null;
+}): DirectoryState {
+  if (!input.childActive) {
+    return "inactive";
+  }
+  switch (input.currentPlan) {
+    case "ACTIVE":
+      return "active";
+    case "PAUSED":
+      return "paused";
+    case "DRAFT":
+      return "draft";
+    case null:
+      return input.previousPlan === "ACTIVE" || input.previousPlan === "PAUSED" ? "rollover-due" : "none";
+  }
+}
+
+// What the row's action button does. A paused plan can still be opened, because the specialist
+// resumes it from there.
+export function directoryAction(state: DirectoryState): DirectoryAction {
+  switch (state) {
+    case "inactive":
+      return "view-profile";
+    case "draft":
+    case "none":
+      return "setup-plan";
+    case "active":
+    case "paused":
+      return "open-plan";
+    case "rollover-due":
+      return "review";
+  }
+}
+
+// The four cards at the top of the directory (decision D10).
+export function directoryKpis(states: readonly DirectoryState[]): {
+  totalActive: number;
+  activePlans: number;
+  drafts: number;
+  rolloverDue: number;
+} {
+  return {
+    totalActive: states.filter((state) => state !== "inactive").length,
+    activePlans: states.filter((state) => state === "active").length,
+    drafts: states.filter((state) => state === "draft").length,
+    rolloverDue: states.filter((state) => state === "rollover-due").length,
+  };
+}
+
+// An approved plan (active or paused) is locked: its sessions, therapists, focus and goals cannot be
+// changed. Only a draft can be edited. (Revising an approved plan is not built yet.)
+export function reviewPlanEditable(status: PlanState): string {
+  return status === "DRAFT" ? "" : "This plan is approved and locked, so it cannot be changed.";
+}
+
+export type PlanAction = "approve" | "pause" | "resume";
+
+export function reviewPlanTransition(
+  current: PlanState,
+  action: PlanAction,
+  sessionsWithoutTherapist: number,
+): { error: string; next: PlanState | null } {
+  const refuse = (error: string) => ({ error, next: null });
+  switch (action) {
+    case "approve":
+      if (current === "ACTIVE") {
+        return refuse("This plan is already approved.");
+      }
+      if (current === "PAUSED") {
+        return refuse("This plan is paused. Resume it instead of approving it again.");
+      }
+      if (sessionsWithoutTherapist > 0) {
+        const count = sessionsWithoutTherapist === 1 ? "1 session has" : `${sessionsWithoutTherapist} sessions have`;
+        return refuse(`${count} no therapist yet. Choose a therapist for every session before approving.`);
+      }
+      return { error: "", next: "ACTIVE" };
+    case "pause":
+      return current === "ACTIVE" ? { error: "", next: "PAUSED" } : refuse("Only an approved plan can be paused.");
+    case "resume":
+      return current === "PAUSED" ? { error: "", next: "ACTIVE" } : refuse("Only a paused plan can be resumed.");
+  }
+}

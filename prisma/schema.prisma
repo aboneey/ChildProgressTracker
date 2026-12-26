@@ -1,0 +1,353 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Deployment settings and one-time markers (for example, which seed steps have run).
+/// Observation and report tables arrive in later increments.
+model SystemSetting {
+  key   String @id
+  value String
+}
+
+enum UserRole {
+  ADMIN
+  STAFF
+  SPECIALIST
+}
+
+model User {
+  id                    String             @id @default(cuid())
+  email                 String             @unique
+  name                  String
+  role                  UserRole
+  passwordHash          String
+  active                Boolean            @default(true)
+  mustChangePassword    Boolean            @default(false)
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+  sessions              Session[]
+  specialistChildren    Child[]            @relation("ChildSpecialist")
+  childAssignments      ChildAssignment[]
+  therapyQualifications TherapistTherapy[]
+  childTherapists       ChildTherapist[]
+  createdPlans          MonthlyPlan[]      @relation("PlanCreatedBy")
+  planSessions          PlanSession[]      @relation("PlanSessionTherapist")
+  branchId              String?
+  branch                Branch?            @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  approvedPlans         MonthlyPlan[]      @relation("PlanApprovedBy")
+  diagnosisAdds         ChildDiagnosis[]   @relation("DiagnosisAddedBy")
+  auditEntries          AuditLog[]         @relation("AuditActor")
+}
+
+enum ChildStatus {
+  ACTIVE
+  INACTIVE
+}
+
+/// DRAFT: saved without every required field. COMPLETE: passed full validation.
+enum IntakeStatus {
+  DRAFT
+  COMPLETE
+}
+
+enum TrackingCadence {
+  MONTHLY
+}
+
+model Child {
+  id           String                   @id @default(cuid())
+  code         String                   @unique
+  name         String
+  dateOfBirth  DateTime                 @db.Date
+  enrolledOn   DateTime                 @db.Date
+  status       ChildStatus              @default(ACTIVE)
+  retained     Boolean                  @default(true)
+  specialistId String
+  specialist   User                     @relation("ChildSpecialist", fields: [specialistId], references: [id], onDelete: Restrict)
+  branchId     String
+  branch       Branch                   @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  /// Intake section B. Parent names are plain text; UDID, contact number and address are encrypted at rest (children/field-crypto.ts).
+  fatherName        String?
+  motherName        String?
+  contactNumber     String?
+  address           String?
+  udidNumber        String?
+  /// Keyed hash of the normalised UDID (children/field-crypto.ts). Unique per child, and the basis of UDID search.
+  udidHash          String?                  @unique
+  /// Free text for the "Others / specify" choices in intake sections C and D.
+  otherDiagnosisText String?
+  otherServiceText   String?
+  intakeStatus      IntakeStatus             @default(DRAFT)
+  trackingCadence   TrackingCadence          @default(MONTHLY)
+  assignments  ChildAssignment[]
+  therapies    ChildTherapyEnrollment[]
+  diagnoses    ChildDiagnosis[]
+  plans        MonthlyPlan[]
+  createdAt    DateTime                 @default(now())
+  updatedAt    DateTime                 @updatedAt
+
+  @@index([specialistId])
+  @@index([status])
+  @@index([branchId])
+}
+
+model ChildAssignment {
+  childId    String
+  userId     String
+  child      Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  assignedAt DateTime @default(now())
+
+  @@id([childId, userId])
+  @@index([userId])
+}
+
+/// A center location. Managed by administrators.
+model Branch {
+  id        String   @id @default(cuid())
+  /// Stable identifier for seeded rows. Never shown, never edited, so renaming a branch cannot make a seed re-create it.
+  key       String?  @unique
+  name      String
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  children  Child[]
+  staff     User[]
+
+  @@index([active, sortOrder])
+}
+
+/// A medical diagnosis an administrator offers when enrolling a child.
+/// Rows that children refer to are deactivated, not deleted.
+model Diagnosis {
+  id        String   @id @default(cuid())
+  /// Stable identifier for seeded rows (see Branch.key).
+  key       String?  @unique
+  /// Short form shown in lists, for example "ASD". Optional for diagnoses without a common abbreviation.
+  code      String?
+  /// Full name, for example "Autism Spectrum Disorder".
+  name      String
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  /// The "Others / specify" row. The child record carries the free text. Protected from edit and delete.
+  isOther   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  children  ChildDiagnosis[]
+
+  @@index([active, sortOrder])
+}
+
+enum TherapyKind {
+  THERAPY
+  EDUCATION
+  TRAINING
+  OTHER
+}
+
+/// Something a child can be enrolled for: a therapy, a class, or a training programme.
+/// Rows that children refer to are deactivated, not deleted.
+model Therapy {
+  id           String                   @id @default(cuid())
+  /// Stable identifier for seeded rows (see Branch.key).
+  key          String?                  @unique
+  /// Short form shown in lists, for example "PT". Optional.
+  code         String?
+  /// Label on the service chips in the children list, for example "OT" or "Behaviour". Optional; the full name is shown when blank.
+  shortName    String?
+  name         String
+  kind         TherapyKind              @default(THERAPY)
+  /// Whether goals, monthly plans and sessions apply. Off for placements such as a special school.
+  takesGoals   Boolean                  @default(true)
+  active       Boolean                  @default(true)
+  sortOrder    Int                      @default(0)
+  /// The "Others / specify" row. The child record carries the free text. Protected from edit and delete.
+  isOther      Boolean                  @default(false)
+  createdAt    DateTime                 @default(now())
+  updatedAt    DateTime                 @updatedAt
+  therapists   TherapistTherapy[]
+  enrollments  ChildTherapyEnrollment[]
+  planSessions PlanSession[]
+  goals        TherapyGoal[]
+
+  @@index([active, sortOrder])
+}
+
+/// A child's therapy plan for one calendar month. One per child per month.
+model MonthlyPlan {
+  id           String            @id @default(cuid())
+  childId      String
+  child        Child             @relation(fields: [childId], references: [id], onDelete: Restrict)
+  /// First day of the month, for example 2026-12-01.
+  month        DateTime          @db.Date
+  createdById  String
+  createdBy    User              @relation("PlanCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  sessions     PlanSession[]
+  planGoals    PlanSessionGoal[]
+  status       PlanStatus        @default(DRAFT)
+  approvedById String?
+  approvedBy   User?             @relation("PlanApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
+  approvedAt   DateTime?
+
+  @@unique([childId, month])
+}
+
+/// DRAFT: being prepared. ACTIVE: approved for the month. PAUSED: set by the specialist; no new plan opens while paused.
+enum PlanStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+}
+
+/// One therapy within a monthly plan, with the therapist who will deliver it and the focus for
+/// the month. Goals will attach to a session when the goal model exists.
+model PlanSession {
+  id          String            @id @default(cuid())
+  planId      String
+  plan        MonthlyPlan       @relation(fields: [planId], references: [id], onDelete: Cascade)
+  therapyId   String
+  therapy     Therapy           @relation(fields: [therapyId], references: [id], onDelete: Restrict)
+  therapistId String?
+  therapist   User?             @relation("PlanSessionTherapist", fields: [therapistId], references: [id], onDelete: Restrict)
+  focus       String?
+  sortOrder   Int               @default(0)
+  goals       PlanSessionGoal[]
+
+  @@unique([planId, therapyId])
+  @@index([therapistId])
+}
+
+/// A goal a therapy works on, for example "Head control" for Physiotherapy. Administrators manage
+/// the list for each therapy. A goal that a plan uses is retired rather than deleted.
+model TherapyGoal {
+  id        String            @id @default(cuid())
+  therapyId String
+  therapy   Therapy           @relation(fields: [therapyId], references: [id], onDelete: Restrict)
+  title     String
+  /// Normalised title (lower case, punctuation and spacing removed). Used to refuse a repeat.
+  titleKey  String
+  active    Boolean           @default(true)
+  sortOrder Int               @default(0)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  planGoals PlanSessionGoal[]
+
+  @@unique([therapyId, titleKey])
+  @@index([therapyId, active, sortOrder])
+}
+
+/// A goal placed in one session of a monthly plan. A goal from the list points to its TherapyGoal;
+/// a goal typed in for this plan has no goalId. The title is copied in, so a plan does not change
+/// when the list is edited.
+model PlanSessionGoal {
+  id        String       @id @default(cuid())
+  planId    String
+  plan      MonthlyPlan  @relation(fields: [planId], references: [id], onDelete: Cascade)
+  sessionId String
+  session   PlanSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  goalId    String?
+  goal      TherapyGoal? @relation(fields: [goalId], references: [id], onDelete: Restrict)
+  title     String
+  sortOrder Int          @default(0)
+
+  @@unique([planId, goalId])
+  @@index([sessionId])
+  @@index([goalId])
+}
+
+/// A medical diagnosis recorded for a child, chosen from the Diagnosis catalogue.
+model ChildDiagnosis {
+  childId     String
+  diagnosisId String
+  child       Child     @relation(fields: [childId], references: [id], onDelete: Cascade)
+  diagnosis   Diagnosis @relation(fields: [diagnosisId], references: [id], onDelete: Restrict)
+  addedAt     DateTime  @default(now())
+  addedById   String?
+  addedBy     User?     @relation("DiagnosisAddedBy", fields: [addedById], references: [id], onDelete: Restrict)
+
+  @@id([childId, diagnosisId])
+  @@index([diagnosisId])
+}
+
+/// A therapy a child is enrolled for. Start and end dates arrive with task F8.
+model ChildTherapyEnrollment {
+  childId    String
+  therapyId  String
+  child      Child            @relation(fields: [childId], references: [id], onDelete: Cascade)
+  therapy    Therapy          @relation(fields: [therapyId], references: [id], onDelete: Restrict)
+  enrolledAt DateTime         @default(now())
+  therapists ChildTherapist[]
+
+  @@id([childId, therapyId])
+  @@index([therapyId])
+}
+
+/// A therapist chosen to work with a child for one therapy the child is enrolled for.
+/// The pair (child, therapy) must already be an enrolment, which the composite key enforces.
+/// ChildAssignment, which drives access, is derived from these rows.
+model ChildTherapist {
+  childId    String
+  therapyId  String
+  userId     String
+  enrollment ChildTherapyEnrollment @relation(fields: [childId, therapyId], references: [childId, therapyId], onDelete: Cascade)
+  user       User                   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  assignedAt DateTime               @default(now())
+
+  @@id([childId, therapyId, userId])
+  @@index([userId])
+}
+
+/// Which therapists are qualified to deliver a therapy. This is set by an administrator
+/// and is separate from ChildAssignment, which records who serves a particular child.
+model TherapistTherapy {
+  userId     String
+  therapyId  String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  therapy    Therapy  @relation(fields: [therapyId], references: [id], onDelete: Restrict)
+  assignedAt DateTime @default(now())
+
+  @@id([userId, therapyId])
+  @@index([therapyId])
+}
+
+/// A record of one change: who made it, what changed, and the values before and after. Written in the
+/// same transaction as the change. Rows are added, never changed or deleted (the database enforces this).
+/// Sensitive fields are replaced with a marker before they are written (audit/log.ts).
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  actor      User     @relation("AuditActor", fields: [actorId], references: [id], onDelete: Restrict)
+  /// Dotted lower-case name of the change, for example "child.update".
+  action     String
+  entityType String
+  entityId   String
+  /// The child the change concerns, when there is one. Not a foreign key, so the entry outlives the child.
+  childId    String?
+  before     Json?
+  after      Json?
+  at         DateTime @default(now())
+
+  @@index([childId, at])
+  @@index([entityType, entityId])
+  @@index([actorId])
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String   @unique
+  expiresAt  DateTime
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+}

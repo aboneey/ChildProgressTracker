@@ -1,0 +1,65 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: child_progress
+      POSTGRES_PASSWORD: local_dev_password
+      POSTGRES_DB: child_progress
+    ports:
+      - "5432:5432"
+    volumes:
+      - child_progress_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U child_progress -d child_progress"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://child_progress:local_dev_password@db:5432/child_progress
+      APP_TIMEZONE: Asia/Kolkata
+      SESSION_IDLE_MINUTES: "30"
+      SESSION_MAX_HOURS: "12"
+      SESSION_COOKIE_SECURE: "false"
+      FIELD_ENCRYPTION_KEY: ${FIELD_ENCRYPTION_KEY:-}
+      ADMIN_EMAIL: admin@center.local
+      ADMIN_PASSWORD: local-admin-pass
+      ADMIN_NAME: Center Admin
+      STAFF_EMAIL: staff@center.local
+      STAFF_PASSWORD: local-staff-pass
+      STAFF_NAME: Therapist
+      SPECIALIST_EMAIL: specialist@center.local
+      SPECIALIST_PASSWORD: local-specialist-pass
+      SPECIALIST_NAME: Child Specialist
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+  worker:
+    build: .
+    command: ["node", "worker.mjs"]
+    environment:
+      DATABASE_URL: postgresql://child_progress:local_dev_password@db:5432/child_progress
+      APP_TIMEZONE: Asia/Kolkata
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  child_progress_pg:

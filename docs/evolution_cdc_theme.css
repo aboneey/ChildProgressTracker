@@ -1,0 +1,390 @@
+/* ==========================================================================
+   Evolution Child Development Center (CDC) - UI/UX Design System & Palette
+   Extracted from MVP Mockups (Children Directory, Intake, Settings, Plans, AI Reports)
+   ========================================================================== */
+
+:root {
+  /* ------------------------------------------------------------------------
+     1. Brand & Primary Interactive Colors
+     ------------------------------------------------------------------------ */
+  --color-primary-600: #2563eb;       /* Primary CTAs, active profile tabs, progress fills */
+  --color-primary-700: #1d4ed8;       /* Primary button borders, KPI accent numbers */
+  --color-primary-800: #1e40af;       /* Active/done tab text, In-Progress status text */
+  --color-primary-900: #1e3a8a;       /* Active service row text, summary headings */
+  --color-primary-100: #dbeafe;       /* Completed step tabs, In-Progress status bg */
+  --color-primary-50:  #eff6ff;       /* Secondary action buttons, KPI card bg, active rows */
+  --color-primary-border: #93c5fd;    /* Subtle blue borders for pills and done tabs */
+  --color-primary-soft-border: #bfdbfe;
+
+  /* ------------------------------------------------------------------------
+     2. Neutral & Surface Colors (Slate Scale)
+     ------------------------------------------------------------------------ */
+  --color-slate-900: #0f172a;         /* Top app header bar, modal headers, table headers, primary text */
+  --color-slate-800: #1e293b;         /* Header pills, secondary dark surfaces, body text */
+  --color-slate-700: #334155;         /* Secondary button text, table header sub-bars */
+  --color-slate-600: #475569;         /* Labels, muted subtitles, inactive tab text */
+  --color-slate-500: #64748b;         /* Placeholders, archived/paused labels, footnotes */
+  --color-slate-400: #94a3b8;         /* Secondary button borders, subtle icons */
+  --color-slate-300: #cbd5e1;         /* Card borders, browser frame border, modal backdrop */
+  --color-slate-200: #e2e8f0;         /* Browser chrome bar, progress track bg, dividers */
+  --color-slate-100: #f1f5f9;         /* Sub-header bars, footer bars, inactive chips */
+  --color-slate-50:  #f8fafc;         /* App canvas background, left sidebar bg, zebra rows */
+  --color-white:     #ffffff;         /* Card surfaces, inputs, report sheet */
+
+  /* ------------------------------------------------------------------------
+     3. Semantic Status Colors
+     ------------------------------------------------------------------------ */
+  /* Success / Achieved (100%) / Active Enrollment / Confirm Actions */
+  --color-success-700: #15803d;       /* Confirm rollover button border */
+  --color-success-800: #166534;       /* Active badge text, Achieved status text */
+  --color-success-900: #14532d;       /* Achieved goal title & locked source text */
+  --color-success-600: #16a34a;       /* Confirm CTAs, 100% progress bar fill */
+  --color-success-500: #22c55e;       /* Active status border */
+  --color-success-100: #dcfce7;       /* Active enrollment pill, Achieved status bg */
+  --color-success-50:  #f0fdf4;       /* Achieved goal card bg, verified banner bg */
+  --color-success-border: #86efac;    /* Achieved card & summary box border */
+
+  /* Warning / With Support / Draft / Custom Goal Badges */
+  --color-warning-800: #92400e;       /* With-Support status text, Custom badge text */
+  --color-warning-600: #d97706;       /* With-Support border, pending draft KPI number */
+  --color-warning-500: #f59e0b;       /* Partial progress track fill (amber) */
+  --color-warning-100: #fef3c7;       /* With-Support status bg, Draft badge, Custom pill */
+  --color-warning-50:  #fffbeb;       /* Audit & AI lock banner background */
+  --color-warning-border: #fcd34d;    /* Draft pill & lock banner border */
+
+  /* Danger / Rollover Due */
+  --color-danger-800:  #991b1b;       /* Rollover-due badge text */
+  --color-danger-600:  #dc2626;       /* Due KPI metric text */
+  --color-danger-100:  #fee2e2;       /* Rollover-due badge background */
+  --color-danger-border: #fca5a5;     /* Rollover-due badge border */
+
+  /* Info / Branch Tag */
+  --color-info-700:    #0369a1;       /* Center Branch tag text */
+  --color-info-400:    #38bdf8;       /* Dark-header Branch badge text & border */
+  --color-info-100:    #e0f2fe;       /* Directory Branch tag background */
+  --color-info-border: #7dd3fc;       /* Directory Branch tag border */
+
+  /* AI / Next-Step Progression / Tracking Cadence Accent */
+  --color-purple-800:  #5b21b6;       /* AI Draft badge & next-step pill text */
+  --color-purple-900:  #4c1d95;       /* Next-step summary card text */
+  --color-purple-700:  #6d28d9;       /* Suggested tag text */
+  --color-purple-400:  #a78bfa;       /* Dark-header cadence badge border */
+  --color-purple-200:  #ddd6fe;       /* Dark-header cadence badge text */
+  --color-purple-100:  #ede9fe;       /* AI Draft pill & next-step badge bg */
+  --color-purple-50:   #f5f3ff;       /* Next-step summary card background */
+  --color-purple-border: #c4b5fd;     /* AI badge & summary card border */
+
+  /* Catalog Goal Pill */
+  --color-indigo-800:  #3730a3;       /* Predefined catalog badge text */
+  --color-indigo-100:  #e0e7ff;       /* Predefined catalog badge background */
+
+  /* ------------------------------------------------------------------------
+     4. Typography, Radii & Spacing Tokens
+     ------------------------------------------------------------------------ */
+  --font-family-base: 'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-pill: 12px;
+}
+
+/* ==========================================================================
+   Core Layout & Shell Components
+   ========================================================================== */
+
+body {
+  margin: 0;
+  font-family: var(--font-family-base);
+  background-color: var(--color-slate-50);
+  color: var(--color-slate-800);
+  -webkit-font-smoothing: antialiased;
+}
+
+.app-header {
+  background-color: var(--color-slate-900);
+  color: var(--color-white);
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sub-header-tabs {
+  background-color: var(--color-slate-100);
+  border-bottom: 1px solid var(--color-slate-300);
+  padding: 8px 20px;
+  display: flex;
+  gap: 8px;
+}
+
+.workspace-layout {
+  display: grid;
+  grid-template-columns: 28% 72%;
+  min-height: calc(100vh - 110px);
+}
+
+.sidebar-panel {
+  background-color: var(--color-slate-50);
+  border-right: 1px solid var(--color-slate-200);
+  padding: 16px;
+}
+
+.main-panel {
+  background-color: var(--color-white);
+  padding: 16px 20px;
+}
+
+.footer-action-bar {
+  background-color: var(--color-slate-100);
+  border-top: 1px solid var(--color-slate-300);
+  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* ==========================================================================
+   Navigation Tabs & Pills
+   ========================================================================== */
+
+.step-tab {
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 700;
+  background-color: var(--color-white);
+  color: var(--color-slate-600);
+  border: 1px solid var(--color-slate-300);
+  cursor: pointer;
+}
+
+.step-tab--completed {
+  background-color: var(--color-primary-100);
+  color: var(--color-primary-800);
+  border-color: var(--color-primary-border);
+}
+
+.step-tab--active {
+  background-color: var(--color-primary-600);
+  color: var(--color-white);
+  border-color: var(--color-primary-600);
+}
+
+/* Header Context Badges */
+.header-badge-branch {
+  background-color: var(--color-slate-800);
+  border: 1px solid var(--color-info-400);
+  color: var(--color-info-400);
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.header-badge-cadence {
+  background-color: var(--color-slate-800);
+  border: 1px solid var(--color-purple-400);
+  color: var(--color-purple-200);
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.header-badge-active {
+  background-color: var(--color-success-100);
+  border: 1px solid var(--color-success-500);
+  color: var(--color-success-800);
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   Cards, Tables & Form Controls
+   ========================================================================== */
+
+.card {
+  background-color: var(--color-white);
+  border: 1px solid var(--color-slate-300);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+
+.kpi-card {
+  background-color: var(--color-primary-50);
+  border: 1px solid var(--color-primary-soft-border);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid var(--color-slate-300);
+}
+
+.data-table th {
+  background-color: var(--color-slate-900);
+  color: var(--color-white);
+  font-size: 11px;
+  text-transform: uppercase;
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.data-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-slate-200);
+  font-size: 12px;
+}
+
+.data-table tr:nth-child(even) {
+  background-color: var(--color-slate-50);
+}
+
+/* ==========================================================================
+   Goal Cards & 10% Increment Progress Bars
+   ========================================================================== */
+
+.goal-card {
+  background-color: var(--color-white);
+  border: 1px solid var(--color-slate-300);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+}
+
+.goal-card--achieved {
+  background-color: var(--color-success-50);
+  border-color: var(--color-success-border);
+}
+
+.progress-track {
+  width: 100%;
+  height: 10px;
+  background-color: var(--color-slate-200);
+  border: 1px solid var(--color-slate-300);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.progress-fill--in-progress {
+  height: 100%;
+  background-color: var(--color-primary-600);
+}
+
+.progress-fill--achieved {
+  height: 100%;
+  background-color: var(--color-success-600);
+}
+
+.progress-fill--with-support {
+  height: 100%;
+  background-color: var(--color-warning-500);
+}
+
+/* ==========================================================================
+   Status Badges & Goal Type Chips
+   ========================================================================== */
+
+.badge-status--achieved {
+  background-color: var(--color-success-100);
+  border: 1px solid var(--color-success-600);
+  color: var(--color-success-800);
+}
+
+.badge-status--in-progress {
+  background-color: var(--color-primary-100);
+  border: 1px solid var(--color-primary-600);
+  color: var(--color-primary-800);
+}
+
+.badge-status--with-support {
+  background-color: var(--color-warning-100);
+  border: 1px solid var(--color-warning-600);
+  color: var(--color-warning-800);
+}
+
+.badge-status--rollover-due {
+  background-color: var(--color-danger-100);
+  border: 1px solid var(--color-danger-border);
+  color: var(--color-danger-800);
+}
+
+.badge-goal-catalog {
+  background-color: var(--color-indigo-100);
+  color: var(--color-indigo-800);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+
+.badge-goal-custom {
+  background-color: var(--color-warning-100);
+  border: 1px solid var(--color-warning-border);
+  color: var(--color-warning-800);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+
+.badge-ai-draft {
+  background-color: var(--color-purple-100);
+  border: 1px solid var(--color-purple-border);
+  color: var(--color-purple-800);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+}
+
+/* ==========================================================================
+   Buttons
+   ========================================================================== */
+
+.btn-primary {
+  background-color: var(--color-primary-600);
+  border: 1px solid var(--color-primary-700);
+  color: var(--color-white);
+  padding: 7px 14px;
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.btn-confirm {
+  background-color: var(--color-success-600);
+  border: 1px solid var(--color-success-700);
+  color: var(--color-white);
+  padding: 7px 14px;
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.btn-secondary {
+  background-color: var(--color-white);
+  border: 1px solid var(--color-slate-400);
+  color: var(--color-slate-700);
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.btn-subtle-action {
+  background-color: var(--color-primary-50);
+  border: 1px solid var(--color-primary-600);
+  color: var(--color-primary-700);
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+  font-size: 11px;
+  cursor: pointer;
+}

@@ -1,0 +1,11 @@
+node_modules
+.next
+.git
+.env
+.env*.local
+*.docx
+*.log
+public/sw.js
+public/sw.js.map
+public/swe-worker*
+README.md

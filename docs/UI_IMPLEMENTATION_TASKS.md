@@ -1,0 +1,385 @@
+# UI/UX Revision — Changes Required and Task List
+
+Revision 3 of `IMPLEMENTATION_PLAN.md` is based on this document. It covers the new design system, the mockups, and what the current build must change.
+
+## 0. Sources and their limits
+
+| File | What it shows | Used for |
+|---|---|---|
+| `Children_Directory_Mockup.pdf` | Specialist's home: KPI cards, filters, 8-column roster, row actions, pagination | Specialist dashboard (§4.1) |
+| `Student_Proforma_Intake_Mockup-v2.pdf` | Intake form, sections A–D, footer actions | New admission screen (§4.2) |
+| `Child_Profile_Settings_Mockup-v4.pdf` | Lead specialist, diagnoses (read-only), tracking cadence, therapist per service | Settings tab (§4.3) |
+| `Evolution_CDC_Style_Guide.pdf` | Palette with hex and contrast, buttons, badges, progress bars, nav tabs | Design tokens and components (§3) |
+| `evolution_cdc_theme.css` | Colour, radius, font tokens and base component classes | Design system (§3) |
+
+**Limits.** Each PDF was rendered to one image and I read that image. The PDFs store their page structure in compressed streams, so I could not confirm page counts. Every mockup is desktop-only: there are no phone layouts, no login screen, and no Monthly Therapy Plan screen. Section 8 lists these as blocking gaps.
+
+## 1. Summary
+
+The mockups change the app's look and its specialist workflow:
+
+1. **New look.** The current cream-and-green theme becomes the slate-and-blue Evolution CDC theme. Every screen changes, including the admin screens built earlier.
+2. **Specialist home becomes a roster.** The current "Dashboard" with Review and Reports placeholders becomes the Children Directory: KPI cards, filters, a table of children, and an action per row that depends on each child's plan.
+3. **Child record becomes a four-step workspace.** The single child form splits into Student Proforma (intake), Profile & Therapy Settings, Monthly Therapy Plans, and AI Progress Reports.
+4. **Data the mockups need is largely missing.** Parent details, UDID, address, diagnosis selection, plan status, and tracking cadence are not in the schema yet. Several rules the mockups imply conflict with decisions already made (§7).
+5. **Two contrast problems.** The style guide's green confirm colour fails for small text. Section 3.3 lists the pairs.
+
+## 2. Gap analysis: current build vs. mockups
+
+| Area | Current build | Required by the mockups |
+|---|---|---|
+| Palette | Cream background, dark green accent (`globals.css` `:root`) | Slate scale, blue primary, semantic greens/ambers/reds (theme tokens) |
+| Font | Segoe UI stack | Helvetica Neue stack |
+| Top bar | Light green, brand text, role label, Sign out | Dark slate-900 bar, nav pills, branch-and-role user menu |
+| Brand name | "Child Progress Tracker" | "Evolution Child Development Center" (product name to confirm) |
+| Navigation | Per-role links: Dashboard, Children, Review, Reports (specialist); Branches, Diagnoses, Therapies, Users (admin) | Children Directory, Monthly Reports, Center & Branch Admin |
+| Specialist home (`/`) | Two cards: Review and Reports (placeholders) | Children Directory roster with KPI cards |
+| Children list (`/children`) | Cards with search, branch and status filters | Table with 8 columns, service filter, UDID search, pagination, default status Active |
+| Add child (`/children/new`) | One form: profile, branch, therapies, therapist choices | Proforma intake (sections A–D) plus a separate Settings step |
+| Child page (`/children/[id]`) | Facts panel and edit form | Workspace header (name, admission no., age, branch and status badges) and four tabs |
+| Plan page (`/children/[id]/plan`) | Sessions with therapist, focus and goals | Restyled plan with status, progress %, catalogue and custom goal badges, "+ Add Goal" |
+| Admin screens | Branches, Diagnoses, Therapies, Users, Goals | Restyle to tokens; group under "Center & Branch Admin" |
+| Footer | None | Disclaimer line on all pages: informational only, consult a professional, AI may make mistakes |
+| Proforma fields | Not in the schema: father, mother, contact, address, UDID, diagnoses, "Others" text | Required on the intake screen |
+| Plan status | Not in the schema | Draft (Setup), Active (%), Rollover Due, Paused |
+| Therapist branch | Not in the schema (users have no branch) | Settings filters therapists to the child's branch |
+
+## 3. Design system
+
+### 3.1 Token mapping (current → theme)
+
+| Current variable (`globals.css`) | Value | Replace with | Value |
+|---|---|---|---|
+| `--bg` | `#f4f1ea` | `--color-slate-50` | `#f8fafc` |
+| `--surface` | `#fffdf8` | `--color-white` | `#ffffff` |
+| `--ink` | `#1c2422` | `--color-slate-800` | `#1e293b` |
+| `--muted` | `#3e4a46` | `--color-slate-600` | `#475569` |
+| `--line` | `#e2dbd0` | `--color-slate-300` (cards), `--color-slate-200` (dividers) | `#cbd5e1`, `#e2e8f0` |
+| `--accent` | `#1f4d45` | `--color-primary-600` (actions), `--color-slate-900` (top bar) | `#2563eb`, `#0f172a` |
+| `--accent-soft` | `#e5efe9` | `--color-primary-50` (active rows and nav) | `#eff6ff` |
+| `--accent-ink` | `#f7f4ee` | `--color-white` | `#ffffff` |
+| `font-family` | Segoe UI | `--font-family-base` | Helvetica Neue stack |
+| Radius 10–12px | — | `--radius-sm` (4px) buttons, `--radius-md` (6px) cards | — |
+
+**Approach.** Import the theme file as a token layer, then point the existing component classes at the tokens. Keep our class names (`topbar`, `manage-table`, `row-actions`) so the admin screens need only colour changes. Do not copy the theme's class names (`.app-header`, `.data-table`) into the app; that would create two systems.
+
+**Density.** The theme uses 12px table text and 7px-padded buttons. Desktop tables may use that density. Phones keep 44px touch targets, and inputs stay at 16px so iOS does not zoom on focus.
+
+### 3.2 Components to build once and reuse
+
+| Component | Used on | Notes |
+|---|---|---|
+| Dark top bar with nav pills | All pages | Replaces `.topbar` and `.nav` |
+| User menu (branch, role, Change my password, Sign out) | All pages | Needs keyboard and Escape handling; a disclosure button, not hover |
+| Child workspace header and step tabs | Child pages | Tabs show completed (✓, primary-100), active (primary-600) and later states |
+| KPI card | Directory | Four cards; numbers coloured by meaning |
+| Status pill / chip | Directory, intake, settings, plan | One component, variants from the badge table (§3.4) |
+| Roster table, with cards on phones | Directory | Reuse the admin `ManageTable` pattern |
+| Filter bar with reset | Directory | Search, branch, status, service |
+| Checkbox chip group | Diagnoses (intake), services | One component for both |
+| Service card with therapist select | Settings | Enrolled cards blue; not-enrolled greyed |
+| Progress track (10% steps) | Plan | `progress-track` and fills from the theme |
+| Disclaimer footer | All pages | Static text |
+
+### 3.3 Contrast check (computed from the theme tokens)
+
+| Pair | Ratio | Result |
+|---|---|---|
+| White on success-600 `#16a34a` (confirm buttons, "Approve & Share", "Save & Create Initial Monthly Plan") | 3.30:1 | **Fails AA for text under 18.66px bold.** The style guide labels it AA Large only |
+| White on success-700 `#15803d` (proposed) | 5.02:1 | Passes AA |
+| White on primary-600 `#2563eb` | 5.17:1 | Passes AA |
+| Slate-600 `#475569` on white (labels) | 7.58:1 | Passes AAA |
+| Slate-500 `#64748b` on white (footnotes) | 4.76:1 | Passes AA |
+| Slate-500 on slate-100 (paused label) | 4.34:1 | Fails AA for small text |
+| Status badge text pairs (primary-800, warning-800, danger-800, success-800, info-700) | 5.17–7.15:1 | Pass AA |
+
+**Change.** Use success-700 for every button that carries white text. Use slate-600 for the paused label. Add a unit test that computes these ratios from the token file, so a future token change fails the build (task U3).
+
+### 3.4 Status and badge mapping
+
+| Meaning | Variant | Colours (theme) |
+|---|---|---|
+| Enrolment active | `badge-status--achieved` family | success-100 bg, success-500 border, success-800 text |
+| Enrolment inactive | neutral | slate-100 bg, slate-400 border, slate-600 text |
+| Goal achieved (100%) | `badge-status--achieved`, `goal-card--achieved` | success palette |
+| Goal in progress | `badge-status--in-progress` | primary-100 bg, primary-800 text |
+| Goal with support | `badge-status--with-support` | warning-100 bg, warning-800 text |
+| Plan Active (%) | in-progress variant | as above |
+| Plan Draft (Setup) | warning variant | warning-100 bg |
+| Rollover Due | `badge-status--rollover-due` | danger-100 bg, danger-800 text |
+| Paused | neutral with muted text | slate-100 bg, slate-600 text |
+| Branch tag | info variant | info-100 bg, info-700 text |
+| Catalogue goal | `badge-goal-catalog` | indigo-100 bg, indigo-800 text |
+| Custom goal | `badge-goal-custom` | warning-100 bg, warning-800 text |
+| AI draft (later) | `badge-ai-draft` | purple-100 bg, purple-800 text |
+
+**Inconsistency to resolve.** The intake shows selected services in green. The settings screen shows enrolled services in blue. Use one selected state for both (decision D9).
+
+## 4. Screen specifications
+
+### 4.1 Children Directory (specialist home)
+
+**Mockup shows.**
+- Title "Admitted Children Roster" and the line "Select a student to open their Monthly Therapy Plan, or register a new admission."
+- Primary button "+ New Student Admission", which opens the proforma.
+- Four KPI cards: Total active students (64), Active monthly plans for the current month (58 active), Pending initial plan setup (4 drafts), Due for month-end rollover (2 due).
+- Filters: search by name, admission no. or UDID; Branch (All Branches); Status (Active); Service (All, 9); Reset Filters.
+- Table columns: Adm No. (with UDID), Student name and age (with lead specialist), Center branch, Enrolled services (chips), Status, Plan for the current month (state and %), Action.
+- Row actions: "Open Plan →" (active plan), "Setup Plan →" (draft), "Review →" (rollover due), "View Profile" (inactive child).
+- Footer: "Showing 1–5 of 64 students" and "< Prev | Page 1 of 13 | Next >" (5 rows per page).
+
+**Required behaviour.**
+- KPI definitions (decision D10 to confirm):
+  - Total active students: active children in the viewer's scope.
+  - Active plans: current-month plans in state Active.
+  - Drafts: current-month plans in state Draft.
+  - Rollover due: plans whose month has ended without a next-month plan.
+- Action rules: inactive child → View Profile. Draft → Setup Plan. Active → Open Plan. Rollover due → Review. Paused → decision D11.
+- Chips use `Therapy.shortName`, falling back to the full name when it is blank (decision D12, built).
+- Pagination is server-side with `take`/`skip` and a total count. The current list loads everything and cannot do this.
+- Search must include UDID, which is not stored yet.
+- The admin's "Add a child" button becomes "New Student Admission" for admins and specialists.
+- **Visibility conflict (decision D1).** The mockup shows children led by other specialists (for example Rohan Verma, lead Dr. K. Rao). The current rule shows a specialist only their own children.
+
+**Mobile.** Each row becomes a card, as the admin lists already do. The four KPI cards stack in two columns. Filters collapse into a sheet behind a "Filters" button.
+
+### 4.2 Student Proforma (intake)
+
+**Mockup shows.** A header with the child's name and admission no., and Branch and Status badges. Four tabs. Two columns:
+- A. Administrative and branch: admission no., date of admission, centre branch (single-select, lists active branches, "auto-populates from Branch Master"), enrolment status (Active / Inactive segmented control).
+- B. Child and parent information: student full name, date of birth, calculated age (read-only), father's name, mother's name, contact number, UDID number, residential address.
+- C. Medical diagnosis: multi-select chips (16, including "Others"), with an "Others (specify if checked)" text area.
+- D. Enrolled services: multi-select cards (9 services), with an "Others (specify service)" text field.
+- Note: saving assigns the branch, copies the chosen services into Profile & Therapy Settings, and unlocks the goal tabs in the initial monthly plan (default cadence Monthly).
+- Footer summary: "Attapur Branch • 3 Diagnoses • 5 Enrolled Services • UDID Verified", with "Save Proforma Draft" and "Save & Configure Therapy Settings →".
+
+**Required behaviour.**
+- A draft save with no required fields except the admission no. and branch. Completing validates everything (new `intakeStatus`).
+- Calculated age uses the existing `ageLabel`.
+- The diagnosis chip list is the seeded catalogue. "Others" stores free text on the child.
+- "UDID Verified" cannot be shown: the app does not verify UDIDs against any register. Show "UDID format OK" or nothing (decision D5).
+- The date of admission rule refuses future dates today. The mockup sample is 04-Jan-2027 while today is 26-Dec-2026 (decision D6).
+- Every save writes an audit entry (task A2, not yet built).
+- Admins and the child's lead specialist can edit the proforma (decision D13).
+
+**Mobile.** A single column. Sections collapse into accordions with a summary line each. The footer buttons become a full-width stacked pair.
+
+### 4.3 Child Profile & Therapy Settings
+
+**Mockup shows.**
+- A. Clinical lead and intake summary: a "Filtered by Branch: Attapur Roster" tag, lead child specialist (select), admission date, intake diagnoses (synced, read-only), and tracking cadence (Monthly, MVP default).
+- B. Enrolled services and branch therapist mapping: nine service cards. Each enrolled service has one "Therapist" select limited to the branch. Services not enrolled are greyed with "Not enrolled at intake".
+- Note: saving unlocks the enrolled services as goal tabs in the initial plan.
+- Footer: "Ready for Month 1: Attapur Branch • Monthly Tracking (MVP) • 5 Enrolled Services Mapped", with "Save Settings" and "Save & Create Initial Monthly Plan →".
+
+**Required behaviour.**
+- The lead specialist select lists specialists of the child's branch (depends on D2).
+- The therapist select lists active therapists of the branch who are qualified for that service (depends on D2 and D3).
+- Tracking cadence is stored as `MONTHLY` and read-only in the MVP.
+- "Save & Create Initial Monthly Plan" creates the plan for the admission month (decision D7). It blocks if any enrolled service has no therapist (decision D8).
+- The step tabs show "✓ 1" once the proforma is complete and "✓ 2" once settings are saved.
+
+### 4.4 Monthly Therapy Plans (restyle and states)
+
+**Mockup shows.** Only components from the style guide: "+ Add Goal", "Open Plan →", "Save Draft", "✓ Approve & Share", "✨ Regenerate AI Draft", the 10% progress bars, goal badges (Achieved, In Progress, With Support, Catalog Goal, Custom Goal), and the "Active / Achieved (100%)" pill. **No plan screen is designed.** Task U25 cannot be finished until one is supplied.
+
+**Required behaviour.**
+- Plan states: Draft (created, not approved), Active (approved for the month), Rollover Due (month ended, no next plan), Paused (decision D11).
+- Progress percentage for the plan: the mean of goal percentages for reported goals. Unreported goals are excluded, as the earlier plan states.
+- Catalogue goals and custom goals are distinguished with badges. The data already has this distinction (`goalId` null means custom).
+- "Approve & Share" is shown but only "Approve" is built. Sharing waits for the parent-portal phase (BRD §4.2) (decision D15).
+- "Regenerate AI Draft" and the AI Progress Reports tab are out of MVP scope (decision D16).
+
+### 4.5 Admin screens
+
+- Restyle Branches, Diagnoses, Therapies, Users and Goals to the tokens (§3.1).
+- Group them under a "Center & Branch Admin" page with tabs, which removes four items from the top bar.
+- The table, dialog and row-button components already match the mockups' pattern. Their colours and fonts change, but their structure does not.
+
+## 5. Data and API changes
+
+| Change | Table or model | Reason | Depends on |
+|---|---|---|---|
+| Parent and contact fields: `fatherName`, `motherName`, `contactNumber`, `address`, `udidNumber` | `Child` | Intake section B | C1 (not built) |
+| `intakeStatus` (DRAFT / COMPLETE) | `Child` | Draft save and tab completion | — |
+| `otherDiagnosisText`, `otherServiceText` | `Child` | "Others" free text in C and D | — |
+| `trackingCadence` (MONTHLY, default) | `Child` | Settings A | — |
+| Diagnosis selection | `ChildDiagnosis` (child, diagnosis) | Intake section C | F4 (not built) |
+| Branch on therapists and specialists | `User.branchId` (or join) | Settings filters; directory scope | B4 (not decided) |
+| Short name for chips | `Therapy.shortName` (built, migration `20261207090000_therapy_short_name`) | Directory chips use "OT", "Behaviour" | — |
+| Plan status and approval fields | `MonthlyPlan` (status, approvedById, approvedAt) | Directory states, rollover, approval | J1–J3 (not built) |
+| Current-month plan lookup, KPI counts, paged roster | queries in `children/query.ts` | Directory KPIs and pagination | Plan status |
+| Audit entries for intake and settings saves | `AuditLog` | Sensitive fields added | A2 (not built) |
+
+## 6. Task list
+
+Sizes are for one developer: **S** ≤ 0.5 day, **M** 1–2 days, **L** 3+ days. ⛔ means a decision in §7 is required first. ✅ means done. ◐ means partly done (see the status note in that section).
+
+### U-A Design system (do first, so new screens are built once)
+
+**Status: done (desktop).** Verified by 369 automated tests and by rendering the login page and a static copy of the directory layout in Chrome at 1440px and 500px wide. Signed-in pages have not been screenshotted, because the sign-in cannot be scripted from here.
+
+**Deviations from the theme, each with a reason:**
+
+| Item | Theme | Used | Why |
+|---|---|---|---|
+| Input and secondary-button borders | slate-400 (2.56:1) | slate-500 (4.76:1) | WCAG 1.4.11 needs 3:1 for control boundaries |
+| Warning KPI number | warning-600 (2.93:1 on the KPI card) | warning-800 (6.51:1) | Fails 3:1 for large text on the card background |
+| Desktop table text | 12px | 15px | Readability; the theme's 12px is for dense desktop only |
+| Confirm buttons | success-600 (3.30:1 with white) | success-700 (5.02:1) | Fails AA for button text |
+
+**Files:** `src/styles/evolution-cdc-theme.css` (copy of the theme, loaded first), `src/app/globals.css` (palette mapped to tokens), `src/components/shell/` (status helpers, `StatusPill`, `KpiCard`, `ProgressTrack`, `ChipGroup`, `UserMenu`, `Disclaimer`). `UserMenu` is built but not yet in the top bar; U7 connects it. `ChipGroup` is used by U17. `Disclaimer` is in every page.
+
+**Maintenance:** the copy in `src/styles/` is what the app loads. `docs/evolution_cdc_theme.css` is the source copy. If the theme changes, update both (or delete the docs copy once the design team confirms the app copy is the master).
+
+**Phone check:** the desktop-first condition is met for U1–U4 only. Narrow views were checked at 500px wide, not 375px. Phone layouts for each screen are still U27.
+
+
+| # | Task | Size | Depends |
+|---|---|---|---|
+| ✅ U1 | Add the theme tokens as a layer (`src/styles/evolution-cdc-theme.css`, imported in the root layout). Map the variables in §3.1 and remove the cream palette | M | — |
+| ✅ U2 | Font, radius and density: Helvetica stack; desktop table text 12–13px; phone inputs 16px; keep 44px touch targets on phones | S | U1 |
+| ✅ U3 | Contrast: success-700 for white-text buttons, slate-600 for muted labels; unit test that computes the §3.3 ratios from the token file | S | U1 |
+| ✅ U4 | Shared components from §3.2: top bar, user menu, KPI card, status pill, chip group, progress track, disclaimer footer | L | U1 |
+
+### U-B Shell and navigation
+
+**Status: U5, U7 and U8 done (desktop); U6 deferred.** Decisions taken: D16 (the fourth step is "Progress Reports"), D17 and D18 as recommended, Review removed from the specialist's menu, Center & Branch Admin kept as admin menu items for now. Verified by 384 automated tests, the production build, and static renders of the top bar and child header at 1440px and 500px.
+
+**Interim choices, to be revisited:**
+- Step 2 (Profile & Therapy Settings) links to the settings section of the current child page. It becomes its own page with U22.
+- Step 3 (Monthly Therapy Plans) is shown to specialists only. Decided: administrators do not need to see it, so the plan page stays specialist-only.
+- Therapists see no tabs at all, because nothing is built for them yet.
+- The old `/review` page has been removed. `/reports` still exists as a placeholder for specialists, reachable by address but greyed out in the menu.
+
+| # | Task | Size | Depends |
+|---|---|---|---|
+| ✅ U5 | Role navigation: Specialist — Children Directory, Monthly Reports (greyed out), no "Review"; Admin — Children Directory, Monthly Reports (greyed out), and the admin screens; Therapist — My children, Observations | S | U4, D18, D16 |
+| U6 | *Deferred.* Center & Branch Admin page with tabs (the centre wants the admin screens to stay in the admin menu for now) | M | U4 |
+| ✅ U7 | Top bar: centre name as the brand (links home), nav pills on desktop, user menu (name and role, Change my password, Sign out); old header buttons removed | M | U4, D17 |
+| ✅ U8 | Child workspace: header with name, admission no., age, Branch and Status badges; step tabs "1. Student Proforma (Intake)", "2. Profile & Therapy Settings", "3. Monthly Therapy Plans", "4. Progress Reports" (greyed out until built) | M | U4, D16 |
+
+### U-C Children Directory (specialist home)
+
+**Status: roster page built; U9 and U13 done apart from the items below; U14 partly done.** Done: branch on therapists (U21 part), specialist-only visibility (U12), plan states with approve, pause and resume (U11), the row actions (U10), and the roster at `/children` with the four KPI cards (scoped like the list), branch, status and service filters, server-side paging (10 rows, 5 on phones), and specialists' `/` redirecting to the roster. Migrations `20261206090000_staff_branch_plan_status` and `20261207090000_therapy_short_name`. The service filter is a dropdown, as in the mockup ("Service: All"). Verified by 419 automated tests, a clean type check and lint, a production build, and the full migration chain applied to a clean Postgres 16 database, with the short-name backfill and constraints checked there. Sign-in cannot be scripted here, so the pages have not been checked in a browser.
+
+**Still open in U-C:**
+- Search by UDID (needs U16).
+- Plan progress % in the "This month's plan" column. Nothing stores goal progress yet, so only the plan state is shown.
+- Phone filter sheet. Filters stack on phones; they do not collapse behind a "Filters" button.
+
+- An administrator must set a branch for each existing therapist (two are unset today). Until then they cannot be assigned to a child.
+
+**Known gap:** a branch used only by therapists can still be deleted in the screen; the database refuses it, and the message says children belong to it. The message should mention therapists too.
+
+| # | Task | Size | Depends |
+|---|---|---|---|
+| ◐ U9 | Roster page replacing `/` for specialists and `/children`: title, New Student Admission button, KPI row, filter bar, 8-column table with phone cards, server-side pagination (page size D14) | L | U4, U12 |
+| ✅ U10 | Row action rules as a pure function, with tests for every state in §4.1 (`src/server/plans/states.ts`) | S | U11 |
+| ✅ U11 | Plan state model (Draft, Active, Paused) and rules, with rollover due derived; approve, pause and resume actions on the plan page; migration | M | J1–J3, D10, D11 |
+| ✅ U12 | Visibility rule (D1): specialists see their own children (`childScope`, tested) | S | D1 |
+| ✅ U13 | KPI queries for the four cards, scoped like the roster | M | U11, U12 |
+| ◐ U14 | Search by UDID and filter by service. Service dropdown done (one service; a child matches if enrolled in it); UDID search open | S | C1, U9 |
+| ✅ U15 | Chips use `Therapy.shortName` (seeded from the mockup: OT, Behaviour, Speech, Autism, ADL). The admin therapy form sets it; blank falls back to the full name; the full name is the hover text | S | D12 |
+
+### U-D Student Proforma (intake)
+
+**Status: U16 schema built; the screens and validation are next (U17 to U20).** Migration `20261208090000_child_proforma_fields`. Decisions taken: the UI doc's column names; `intakeStatus` defaults to DRAFT, so existing children start as DRAFT; UDID, contact number and address are encrypted at rest (C9), with AES-256-GCM in `src/server/children/field-crypto.ts`, keyed by `FIELD_ENCRYPTION_KEY`. Parent names, the "Others" text and the diagnosis links are stored as plain text. Verified by 426 automated tests, a clean type check and lint, and the full migration chain applied to Postgres 16 with no drift from the schema.
+
+**Still open for this section:**
+- Role-based field visibility (C7): not decided. The encrypted fields are readable by any code that has the key, so the screens must still hide them from therapists.
+- UDID search (U14) uses `udidHash` for exact matches only (built in migration `20261208100000_child_udid_hash`). Partial UDID matches are not possible. The search box wiring is still open.
+- The key must be backed up outside the database. Losing it makes UDID, contact number and address unreadable.
+- UDID layout check is built (`src/server/children/udid.ts`, warn only, with the birth-year check against the date of birth). The checksum method is still unknown, so it is not checked. The form (U17/U19) must show the warning and label a fitting value "format OK".
+- Admission number format (D4) is still open.
+
+| # | Task | Size | Depends |
+|---|---|---|---|
+| ✅ U16 | Schema and migration: parent and contact fields, UDID and address (encrypted), `intakeStatus`, `otherDiagnosisText`, `otherServiceText`, `ChildDiagnosis`, `trackingCadence` | M | D4, D5 |
+| U17 | Intake screen: sections A–D, two columns on desktop, one column with accordions on phones; branch select from active branches; enrolment segmented control; diagnosis chips; service cards | L | U4, U16 |
+| U18 | Draft save (minimal validation) and complete save (full validation), with an audit entry | M | U16, A2 |
+| U19 | Admission number rule (typed or generated, D4), date-of-admission rule (D6), UDID format check (warn only, D5), contact validation | S | D4, D5, D6 |
+| U20 | Summary footer: branch, diagnosis count, service count, "UDID format OK" | S | U17 |
+
+### U-E Profile & Therapy Settings
+
+| # | Task | Size | Depends |
+|---|---|---|---|
+| ✅ U21 | Therapist branch (`User.branchId`): set on the Users screen, required for therapists, cleared for other roles; the child form offers only therapists in the chosen branch, and the server enforces it | M | D2 |
+| U22 | Settings screen: lead specialist, admission date, read-only diagnoses, cadence, enrolled services with therapist selects, next-step note | L | U17, U21, D3 |
+| U23 | "Save & Create Initial Monthly Plan": creates the plan for the admission month, blocks if a service has no therapist (D7, D8) | M | U22, U11 |
+| U24 | Step-tab completion from data (proforma complete, settings saved, plan exists) | S | U8, U18, U23 |
+
+### U-F Monthly Therapy Plans (restyle and states)
+
+| # | Task | Size | Depends |
+|---|---|---|---|
+| U25 | Restyle the plan page to the style guide; add status, progress %, catalogue and custom badges, "+ Add Goal", Save Draft | L | U4, plan mockup (§8), D11 |
+| U26 | Approve action with status change and approver recorded; "Approve & Share" hidden until D15 | M | U11, D15 |
+
+### U-G Accessibility, mobile and verification
+
+| # | Task | Size | Depends |
+|---|---|---|---|
+| U27 | Phone layouts for every new screen (none are supplied) | M | designs (§8) |
+| U28 | Disabled-button reasons shown as text on phones, not only as hover titles (touch devices have no hover) | S | U4 |
+| U29 | Visual check of each screen on desktop and phone against the mockups, with a checklist | M | U9–U25 |
+
+**Effort.** U-A 6–8 days · U-B 5–6 · U-C 9–11 · U-D 9–11 · U-E 6–8 · U-F 5–7 · U-G 3–4. Total 43–55 developer-days (about 9–11 weeks for one developer). About 10 days overlap with work already planned (C1–C6 and K5), so the net new effort is about 33–45 developer-days.
+
+## 7. Decisions needed
+
+| # | Question | Recommendation | Why it matters |
+|---|---|---|---|
+| D1 | **Decided: own children only for specialists** (admins see all). **Who does a specialist see?** The mockup lists other specialists' children with their lead's name. The current rule and BRD FR-01.3 show a specialist only their own children. | Own children only for specialists; admins see all. If the centre wants a whole-centre roster, show other children read-only with no actions and no lead name | Changes the directory query, the privacy position and the KPI counts |
+| D2 | **Decided: therapists are tied to one branch; specialists work across branches.** **Are specialists and therapists tied to one branch?** The settings screen says "Filtered by Branch". | Yes for therapists. Specialists may work across branches; the lead select filters by branch | Needs `User.branchId` (B4) |
+| D3 | **One therapist per service, or several?** The mockup has one select per service. The current model allows several therapists per therapy. | One therapist per service in the UI; keep the data model so several can be added later | Changes the settings screen and pairing rules |
+| D4 | **Admission number: typed or generated?** The mockup shows "ECDC-2027-014". | Typed, validated for uniqueness, to match the centre's register | Affects U19 |
+| D5 | **UDID format (project owner's standard).** Eighteen characters: state code (2 letters, for example `MH`, or 2 digits, for example `27`), district (2 digits), CMO (1 digit), disability type (2 digits), year of birth (4 digits), running number (6 digits), checksum (1 digit). The mockup sample `TS141022022004819` has 17 characters: it has no checksum digit. Its year (2022) fits the age shown for Aarav Sharma. The checksum method is not given, so only the layout can be checked. The UDID is unique per child, which the database can only enforce on a keyed hash, not on the encrypted value (see U14). "UDID Verified" implies a check the app cannot make. | Warn only; check the layout; label "format OK", not "verified"; the mockup sample is taken as truncated (owner's assumption); the checksum method is still to be confirmed | Validation and wording |
+| D6 | **Future-dated admissions.** The mockup admission is 04-Jan-2027; today is 26-Dec-2026. The current rule refuses future enrolment dates. | Allow an admission date up to the end of the next month, or decide that intake happens on or before the day of admission | Changes validation and the first plan month |
+| D7 | **Which month is the initial plan?** The mockup says "Ready for Month 1" and the roster shows a January 2027 plan for an admission in January. | The admission month | Affects U23 and the KPIs |
+| D8 | **Must every enrolled service have a therapist before the initial plan is created?** The mockup says "Assign an Attapur therapist per active service". | Block the plan until every service has a therapist | Affects U23 |
+| D9 | **Selected colour.** Services are green on the intake and blue on settings. | One selected state across the app: primary-600 selected, slate-300 unselected | Consistency |
+| D10 | **Decided: the §4.1 definitions.** **KPI definitions** for active plans, drafts and rollover due (§4.1). | Use the definitions in §4.1 | Needs U11 |
+| D11 | **Decided: plans can be paused by the specialist.** Draft, Active (approved), Paused; rollover due is derived. **Plan states and transitions.** Is there a Paused state, who sets it, and what happens to the plan? | Paused set by the lead specialist; no new plan while paused | Drives directory actions and KPIs |
+| D12 | **Decided: a new `Therapy.shortName` field**, not the existing `Therapy.code`. Chips: "OT", "Behaviour", and so on. The mockup shows "ADL" for one child and "ADL training" for another, so the seed uses "ADL". `Therapy.code` is still on the therapy form and could be removed later. | Built: admins edit `shortName`; blank falls back to the full name | Done (U15) |
+| D13 | **Who edits the proforma after admission?** | Admins, and the child's lead specialist for sections B–D | Access rules |
+| D14 | **Decided: 10 rows per page on desktop, 5 on phones.** **Page size.** The mockup shows 5 rows per page. | 10 rows on desktop, 5 on phones; confirm | Pagination |
+| D15 | **"Approve & Share".** Sharing is deferred to the parent-portal phase (BRD §4.2). | Show "Approve" only; add sharing later | Scope of U26 |
+| D16 | **Progress Reports tab and "Regenerate AI Draft".** Decided: the tab stays, named "4. Progress Reports". AI Draft features stay out of MVP. AI is optional in BRD §8.3 and requires approval for external processing (NFR-16). | Out of MVP; show the tab as "Later" | Scope of U8 and U25 |
+| D17 | **Brand name and role labels.** The mockups say "Evolution Child Development Center" and "Lead Specialist"; the app says "Child Progress Tracker" and "Child Specialist". | Use the centre's name for the product name; keep "Child Specialist" as the role and "Lead specialist" for the child-level field | Labels across the app |
+| D18 | **Admin link in the specialist's nav.** The directory mockup shows "Center & Branch Admin" for a specialist. | Admins only | Access and nav (U5) |
+| D19 | **Progress scale.** The mockups show Achieved (100%), In Progress (60%) and With Support (40%). They do not show Emerging or Not started. The scale is still open from earlier. | Confirm which statuses exist; the mockups suggest three plus Achieved | Badges and plan progress |
+| D20 | **Login screen design** (not supplied). | Same palette and centred card | U4 |
+
+## 8. Gaps that block design or build
+
+1. **Monthly Therapy Plan screen** (desktop and phone). Needed for U25 and U27.
+2. **Phone layouts** for every new screen. The mockups are desktop only.
+3. **Login screen** and the **Monthly Reports** screen, which appears in navigation.
+4. **Single-page confirmation.** I could only confirm the first page of each PDF (§0).
+5. **Official UDID format** (D5).
+
+## 9. Risks
+
+| Risk | Mitigation |
+|---|---|
+| Rebuilding screens twice if the design system lands late | Do U-A first; no new screen before U4 |
+| The directory exposes children across specialists (D1) before the rule is agreed | Ship U9 behind the own-children rule; change only after D1 |
+| A specialist sees data they should not, through the roster | Visibility in the query, tested (U12) |
+| Plan states and KPIs disagree | One state function (U11) used by the directory, the plan page and the KPIs |
+| Green confirm buttons fail contrast | U3 changes the token and adds a test |
+| Mockup values conflict with current validation (UDID length, future admission dates) | Resolve D5 and D6 before U19 |
+
+## 10. Build order
+
+1. U1–U4 design system.
+2. Decisions D1, D2, D3, D5, D6 (blockers for the directory, settings and intake).
+3. U16 data model; U21 branch on users.
+4. U11 plan states; U10 action rules; U12 visibility.
+5. U9 and U13 directory (roster and KPIs); U14 and U15 search, filters and chips.
+6. U17–U20 intake.
+7. U22–U24 settings and initial plan.
+8. U25–U26 plan restyle and approval, once the plan mockup exists.
+9. U5–U8 navigation and workspace shell, which can run in parallel from step 1.
+10. U27–U29 phone layouts and verification.
