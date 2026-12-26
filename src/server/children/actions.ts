@@ -8,6 +8,8 @@ import { getAppTimezone } from "@/lib/env";
 import { calendarDate, reviewChildDraft, type ChildDraft, type ChildInput } from "./profile";
 import { reviewBranchChoice } from "./branch";
 import { childScope, specialistForSave } from "./access";
+import { childAuditValues } from "./audit";
+import { writeAudit } from "@/server/audit/log";
 import {
   assignedUserIds,
   pairingKey,
@@ -152,6 +154,10 @@ async function checkedInput(draft: ChildDraftWithPairings, saved: SavedChild | n
   };
 }
 
+function isoDate(value: Date): string {
+  return value.toISOString().slice(0, 10);
+}
+
 function storedDates(value: ChildInput) {
   return {
     code: value.code,
@@ -178,6 +184,12 @@ export async function saveChild(
     ? await prisma.child.findFirst({
         where: { id, ...childScope(user.role, user.id) },
         select: {
+          code: true,
+          name: true,
+          dateOfBirth: true,
+          enrolledOn: true,
+          status: true,
+          retained: true,
           specialistId: true,
           branchId: true,
           assignments: { select: { userId: true } },
@@ -211,6 +223,24 @@ export async function saveChild(
   if (reviewed.error) {
     return failed(draft, reviewed.error);
   }
+
+  const before =
+    row && saved
+      ? childAuditValues(
+          {
+            code: row.code,
+            name: row.name,
+            dateOfBirth: isoDate(row.dateOfBirth),
+            enrolledOn: isoDate(row.enrolledOn),
+            status: row.status,
+            retained: row.retained,
+            specialistId: row.specialistId,
+            branchId: row.branchId,
+          },
+          saved.therapyIds,
+          saved.pairings,
+        )
+      : undefined;
 
   const previous = saved ?? NOTHING_SAVED;
   const nextPairKeys = new Set(reviewed.pairings.map(pairingKey));
@@ -261,6 +291,16 @@ export async function saveChild(
           data: assigned.map((userId) => ({ childId: child.id, userId })),
         });
       }
+
+      await writeAudit(tx, {
+        actorId: user.id,
+        action: id ? "child.update" : "child.create",
+        entityType: "Child",
+        entityId: child.id,
+        childId: child.id,
+        before,
+        after: childAuditValues(reviewed.value, reviewed.value.therapyIds, reviewed.pairings),
+      });
       return child.id;
     });
   } catch (error) {

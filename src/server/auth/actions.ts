@@ -12,6 +12,7 @@ import {
 } from "./password";
 import { isRole } from "./roles";
 import { reviewUserBranch } from "@/server/users/branch";
+import { writeAudit } from "@/server/audit/log";
 import {
   reviewDeactivation,
   reviewRoleChange,
@@ -84,12 +85,22 @@ export async function changePassword(_prev: FormState, formData: FormData): Prom
     }
   }
 
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { passwordHash: await hashPassword(next), mustChangePassword: false },
-  });
-  await prisma.session.deleteMany({
-    where: { userId: user.id, id: { not: user.sessionId } },
+  const passwordHash = await hashPassword(next);
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: user.id },
+      data: { passwordHash, mustChangePassword: false },
+    });
+    await tx.session.deleteMany({
+      where: { userId: user.id, id: { not: user.sessionId } },
+    });
+    await writeAudit(tx, {
+      actorId: user.id,
+      action: "user.password.change",
+      entityType: "User",
+      entityId: user.id,
+      after: { mustChangePassword: false },
+    });
   });
   redirect("/");
 }
@@ -103,7 +114,7 @@ async function accountSummaries(): Promise<AccountSummary[]> {
 }
 
 export async function createAccount(formData: FormData): Promise<void> {
-  await requireRole(["ADMIN"]);
+  const actor = await requireRole(["ADMIN"]);
   const name = text(formData, "name");
   const email = text(formData, "email").toLowerCase();
   const roleValue = text(formData, "role");
@@ -137,15 +148,25 @@ export async function createAccount(formData: FormData): Promise<void> {
     redirect(accountPath("error", branch.error));
   }
 
-  await prisma.user.create({
-    data: {
-      name,
-      email,
-      role: roleValue,
-      branchId: branch.branchId,
-      passwordHash: await hashPassword(password),
-      mustChangePassword: true,
-    },
+  const passwordHash = await hashPassword(password);
+  await prisma.$transaction(async (tx) => {
+    const created = await tx.user.create({
+      data: {
+        name,
+        email,
+        role: roleValue,
+        branchId: branch.branchId,
+        passwordHash,
+        mustChangePassword: true,
+      },
+    });
+    await writeAudit(tx, {
+      actorId: actor.id,
+      action: "user.create",
+      entityType: "User",
+      entityId: created.id,
+      after: { name, email, role: roleValue, branchId: branch.branchId, active: true, mustChangePassword: true },
+    });
   });
   redirect(accountPath("notice", `Created an account for ${name}.`));
 }
@@ -165,15 +186,25 @@ export async function setAccountActive(formData: FormData): Promise<void> {
       redirect(accountPath("error", blocked));
     }
   }
-  await prisma.user.update({ where: { id: userId }, data: { active } });
-  if (!active) {
-    await prisma.session.deleteMany({ where: { userId } });
-  }
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: userId }, data: { active } });
+    if (!active) {
+      await tx.session.deleteMany({ where: { userId } });
+    }
+    await writeAudit(tx, {
+      actorId: actor.id,
+      action: active ? "user.activate" : "user.deactivate",
+      entityType: "User",
+      entityId: userId,
+      before: { active: account.active },
+      after: { active },
+    });
+  });
   redirect(accountPath("notice", active ? "Account activated." : "Account deactivated."));
 }
 
 export async function setAccountRole(formData: FormData): Promise<void> {
-  await requireRole(["ADMIN"]);
+  const actor = await requireRole(["ADMIN"]);
   const userId = text(formData, "userId");
   const roleValue = text(formData, "role");
   if (!isRole(roleValue)) {
@@ -194,7 +225,17 @@ export async function setAccountRole(formData: FormData): Promise<void> {
   if (branch.error) {
     redirect(accountPath("error", branch.error));
   }
-  await prisma.user.update({ where: { id: userId }, data: { role: roleValue, branchId: branch.branchId } });
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: userId }, data: { role: roleValue, branchId: branch.branchId } });
+    await writeAudit(tx, {
+      actorId: actor.id,
+      action: "user.update",
+      entityType: "User",
+      entityId: userId,
+      before: { role: account.role, branchId: current?.branchId ?? null },
+      after: { role: roleValue, branchId: branch.branchId },
+    });
+  });
   redirect(accountPath("notice", "Account updated."));
 }
 
@@ -217,10 +258,20 @@ export async function setTemporaryPassword(formData: FormData): Promise<void> {
   if (password !== confirm) {
     redirect(accountPath("error", "The two passwords do not match."));
   }
-  await prisma.user.update({
-    where: { id: userId },
-    data: { passwordHash: await hashPassword(password), mustChangePassword: true },
+  const passwordHash = await hashPassword(password);
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: userId },
+      data: { passwordHash, mustChangePassword: true },
+    });
+    await tx.session.deleteMany({ where: { userId } });
+    await writeAudit(tx, {
+      actorId: actor.id,
+      action: "user.password.temporary",
+      entityType: "User",
+      entityId: userId,
+      after: { mustChangePassword: true },
+    });
   });
-  await prisma.session.deleteMany({ where: { userId } });
   redirect(accountPath("notice", "Password updated. The person must choose a new one at next sign-in."));
 }
