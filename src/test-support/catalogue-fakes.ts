@@ -31,6 +31,7 @@ export const fake = {
   writes: 0,
   failNext: null as string | null,
   nextId: 1,
+  audit: [] as { actorId: string; action: string; entityType: string; entityId: string; before?: unknown; after?: unknown }[],
 };
 
 export function resetFake(rows: Row[], role: Role | null = "ADMIN") {
@@ -41,6 +42,7 @@ export function resetFake(rows: Row[], role: Role | null = "ADMIN") {
   fake.writes = 0;
   fake.failNext = null;
   fake.nextId = 1;
+  fake.audit = [];
 }
 
 // Plain fields, not constructor parameter properties: Node's type stripping rejects those.
@@ -160,7 +162,13 @@ export function installCatalogueMocks(options: {
   extra?: Record<string, unknown>;
 }) {
   const delegate = table();
-  const tx = { [options.table]: delegate, ...(options.extra ?? {}) };
+  const auditLog = {
+    async create({ data }: { data: (typeof fake.audit)[number] }) {
+      fake.audit.push(data);
+      return data;
+    },
+  };
+  const tx = { [options.table]: delegate, auditLog, ...(options.extra ?? {}) };
 
   mock.module("@/lib/db", {
     namedExports: {

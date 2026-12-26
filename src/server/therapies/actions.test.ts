@@ -76,6 +76,34 @@ for (const [name, call] of everyAction) {
   }
 }
 
+// ---- audit ----
+
+test("therapy changes are recorded with who made them, and a refused change is not", async () => {
+  fresh();
+  await destinationOf(() => actions.createTherapy(formOf({ name: "Music therapy", kind: "THERAPY", takesGoals: "on" })));
+  await destinationOf(() => actions.setTherapyActive(formOf({ id: "ss", active: "false" })));
+  await destinationOf(() => actions.createTherapy(formOf({ name: "physiotherapy", kind: "THERAPY" })));
+  assert.deepEqual(
+    fake.audit.map((row) => [row.action, row.entityType, row.actorId]),
+    [
+      ["therapy.create", "Therapy", "user"],
+      ["therapy.deactivate", "Therapy", "user"],
+    ],
+  );
+  assert.equal(fake.audit[1].entityId, "ss");
+});
+
+test("an edit records the name before and after", async () => {
+  fresh();
+  await destinationOf(() =>
+    actions.updateTherapy(formOf({ id: "pt", name: "Physio", code: "PT", shortName: "Physio", kind: "THERAPY", takesGoals: "on" })),
+  );
+  const entry = fake.audit[0];
+  assert.equal(entry.action, "therapy.update");
+  assert.equal((entry.before as { name: string }).name, "Physiotherapy");
+  assert.equal((entry.after as { name: string }).name, "Physio");
+});
+
 // ---- add ----
 
 test("an administrator can add a therapy with its type, placed after the existing ones", async () => {

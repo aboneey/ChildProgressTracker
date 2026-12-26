@@ -47,7 +47,7 @@ for (const list of lists) {
     ];
     assert.ok(exported.length >= 4, `expected create, update, activate and delete, found ${exported.length}`);
     for (const [, name, firstLine] of exported) {
-      assert.equal(firstLine.trim(), 'await requireRole(["ADMIN"]);', `${name} does not check the role first`);
+      assert.match(firstLine.trim(), /^(const \w+ = )?await requireRole\(\["ADMIN"\]\);$/, `${name} does not check the role first`);
     }
   });
 }

@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireRole } from "@/server/auth/guards";
+import { writeAudit } from "@/server/audit/log";
 import { countChildrenInBranch } from "./query";
 import {
   reviewBranchName,
@@ -63,7 +64,7 @@ async function finish(work: () => Promise<{ error: string } | { notice: string }
 }
 
 export async function createBranch(formData: FormData): Promise<void> {
-  await requireRole(["ADMIN"]);
+  const actor = await requireRole(["ADMIN"]);
   const raw = text(formData, "name");
 
   await finish(() =>
@@ -74,8 +75,15 @@ export async function createBranch(formData: FormData): Promise<void> {
         return { error: reviewed.error };
       }
       const last = await tx.branch.aggregate({ _max: { sortOrder: true } });
-      await tx.branch.create({
+      const created = await tx.branch.create({
         data: { name: reviewed.name, sortOrder: (last._max.sortOrder ?? 0) + 10 },
+      });
+      await writeAudit(tx, {
+        actorId: actor.id,
+        action: "branch.create",
+        entityType: "Branch",
+        entityId: created.id,
+        after: { name: reviewed.name, active: true },
       });
       return { notice: `Added ${reviewed.name}.` };
     }, SERIALIZABLE),
@@ -83,14 +91,15 @@ export async function createBranch(formData: FormData): Promise<void> {
 }
 
 export async function renameBranch(formData: FormData): Promise<void> {
-  await requireRole(["ADMIN"]);
+  const actor = await requireRole(["ADMIN"]);
   const id = text(formData, "id");
   const raw = text(formData, "name");
 
   await finish(() =>
     prisma.$transaction(async (tx) => {
       const branches = await allBranches(tx);
-      if (!branches.some((branch) => branch.id === id)) {
+      const target = branches.find((branch) => branch.id === id);
+      if (!target) {
         return { error: "That branch was not found. It may have been deleted." };
       }
       const reviewed = reviewBranchName(raw, branches, id);
@@ -98,13 +107,21 @@ export async function renameBranch(formData: FormData): Promise<void> {
         return { error: reviewed.error };
       }
       await tx.branch.update({ where: { id }, data: { name: reviewed.name } });
+      await writeAudit(tx, {
+        actorId: actor.id,
+        action: "branch.update",
+        entityType: "Branch",
+        entityId: id,
+        before: { name: target.name },
+        after: { name: reviewed.name },
+      });
       return { notice: `Renamed to ${reviewed.name}.` };
     }, SERIALIZABLE),
   );
 }
 
 export async function setBranchActive(formData: FormData): Promise<void> {
-  await requireRole(["ADMIN"]);
+  const actor = await requireRole(["ADMIN"]);
   const id = text(formData, "id");
   const active = text(formData, "active") === "true";
 
@@ -122,13 +139,21 @@ export async function setBranchActive(formData: FormData): Promise<void> {
         }
       }
       await tx.branch.update({ where: { id }, data: { active } });
+      await writeAudit(tx, {
+        actorId: actor.id,
+        action: active ? "branch.activate" : "branch.deactivate",
+        entityType: "Branch",
+        entityId: id,
+        before: { active: target.active },
+        after: { active },
+      });
       return { notice: active ? `${target.name} is active.` : `${target.name} is deactivated.` };
     }, SERIALIZABLE),
   );
 }
 
 export async function deleteBranch(formData: FormData): Promise<void> {
-  await requireRole(["ADMIN"]);
+  const actor = await requireRole(["ADMIN"]);
   const id = text(formData, "id");
 
   await finish(() =>
@@ -144,6 +169,13 @@ export async function deleteBranch(formData: FormData): Promise<void> {
         return { error: blocked.error };
       }
       await tx.branch.delete({ where: { id } });
+      await writeAudit(tx, {
+        actorId: actor.id,
+        action: "branch.delete",
+        entityType: "Branch",
+        entityId: id,
+        before: { name: target.name, active: target.active },
+      });
       return { notice: `Deleted ${target.name}.` };
     }, SERIALIZABLE),
   );

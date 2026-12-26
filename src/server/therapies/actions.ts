@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/db";
 import { requireRole } from "@/server/auth/guards";
+import { writeAudit } from "@/server/audit/log";
 import {
   finishWrite,
   formChecked,
@@ -31,7 +32,7 @@ const DUPLICATE = "A therapy with this name or short form already exists.";
 const NOT_FOUND = "That therapy was not found. It may have been deleted.";
 
 export async function createTherapy(formData: FormData): Promise<void> {
-  await requireRole(["ADMIN"]);
+  const actor = await requireRole(["ADMIN"]);
   const rawName = formText(formData, "name");
   const rawCode = formText(formData, "code");
   const rawShortName = formText(formData, "shortName");
@@ -62,7 +63,7 @@ export async function createTherapy(formData: FormData): Promise<void> {
           return { error: kind.error };
         }
         const last = await tx.therapy.aggregate({ _max: { sortOrder: true } });
-        await tx.therapy.create({
+        const created = await tx.therapy.create({
           data: {
             name: name.name,
             code: code.code,
@@ -72,6 +73,20 @@ export async function createTherapy(formData: FormData): Promise<void> {
             sortOrder: (last._max.sortOrder ?? 0) + 10,
           },
         });
+        await writeAudit(tx, {
+          actorId: actor.id,
+          action: "therapy.create",
+          entityType: "Therapy",
+          entityId: created.id,
+          after: {
+            name: name.name,
+            code: code.code,
+            shortName: shortName.shortName,
+            kind: kind.kind,
+            takesGoals,
+            active: true,
+          },
+        });
         return { notice: `Added ${name.name}.` };
       }, SERIALIZABLE),
     DUPLICATE,
@@ -79,7 +94,7 @@ export async function createTherapy(formData: FormData): Promise<void> {
 }
 
 export async function updateTherapy(formData: FormData): Promise<void> {
-  await requireRole(["ADMIN"]);
+  const actor = await requireRole(["ADMIN"]);
   const id = formText(formData, "id");
   const rawName = formText(formData, "name");
   const rawCode = formText(formData, "code");
@@ -92,7 +107,7 @@ export async function updateTherapy(formData: FormData): Promise<void> {
     () =>
       prisma.$transaction(async (tx): Promise<WriteResult> => {
         const rows = await tx.therapy.findMany({
-          select: { id: true, name: true, code: true, shortName: true, isOther: true },
+          select: { id: true, name: true, code: true, shortName: true, kind: true, takesGoals: true, isOther: true },
         });
         const target = rows.find((row) => row.id === id);
         if (!target) {
@@ -127,6 +142,26 @@ export async function updateTherapy(formData: FormData): Promise<void> {
             takesGoals,
           },
         });
+        await writeAudit(tx, {
+          actorId: actor.id,
+          action: "therapy.update",
+          entityType: "Therapy",
+          entityId: id,
+          before: {
+            name: target.name,
+            code: target.code,
+            shortName: target.shortName,
+            kind: target.kind,
+            takesGoals: target.takesGoals,
+          },
+          after: {
+            name: name.name,
+            code: code.code,
+            shortName: shortName.shortName,
+            kind: kind.kind,
+            takesGoals,
+          },
+        });
         return { notice: `Saved ${name.name}.` };
       }, SERIALIZABLE),
     DUPLICATE,
@@ -134,7 +169,7 @@ export async function updateTherapy(formData: FormData): Promise<void> {
 }
 
 export async function setTherapyActive(formData: FormData): Promise<void> {
-  await requireRole(["ADMIN"]);
+  const actor = await requireRole(["ADMIN"]);
   const id = formText(formData, "id");
   const active = formText(formData, "active") === "true";
 
@@ -156,6 +191,14 @@ export async function setTherapyActive(formData: FormData): Promise<void> {
           return { error: state.toggleReason };
         }
         await tx.therapy.update({ where: { id }, data: { active } });
+        await writeAudit(tx, {
+          actorId: actor.id,
+          action: active ? "therapy.activate" : "therapy.deactivate",
+          entityType: "Therapy",
+          entityId: id,
+          before: { active: target.active },
+          after: { active },
+        });
         return { notice: active ? `${target.name} is active.` : `${target.name} is deactivated.` };
       }, SERIALIZABLE),
     DUPLICATE,
@@ -163,7 +206,7 @@ export async function setTherapyActive(formData: FormData): Promise<void> {
 }
 
 export async function deleteTherapy(formData: FormData): Promise<void> {
-  await requireRole(["ADMIN"]);
+  const actor = await requireRole(["ADMIN"]);
   const id = formText(formData, "id");
 
   await finishWrite(
@@ -189,6 +232,20 @@ export async function deleteTherapy(formData: FormData): Promise<void> {
           return { error: blocked };
         }
         await tx.therapy.delete({ where: { id } });
+        await writeAudit(tx, {
+          actorId: actor.id,
+          action: "therapy.delete",
+          entityType: "Therapy",
+          entityId: id,
+          before: {
+            name: target.name,
+            code: target.code,
+            shortName: target.shortName,
+            kind: target.kind,
+            takesGoals: target.takesGoals,
+            active: target.active,
+          },
+        });
         return { notice: `Deleted ${target.name}.` };
       }, SERIALIZABLE),
     DUPLICATE,

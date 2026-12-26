@@ -113,6 +113,6 @@ test("every exported branch action checks the role as its first step", () => {
     ["createBranch", "renameBranch", "setBranchActive", "deleteBranch"],
   );
   for (const [, name, firstLine] of exported) {
-    assert.equal(firstLine.trim(), 'await requireRole(["ADMIN"]);', `${name} does not check the role first`);
+    assert.match(firstLine.trim(), /^(const \w+ = )?await requireRole\(\["ADMIN"\]\);$/, `${name} does not check the role first`);
   }
 });

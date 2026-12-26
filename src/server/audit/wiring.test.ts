@@ -43,3 +43,30 @@ test("every account change writes its audit entry inside the transaction that ma
 test("no account or session is written outside a transaction", () => {
   assert.doesNotMatch(accounts, /await prisma\.(user|session)\.(create|update|updateMany|delete|deleteMany)\(/);
 });
+
+// The catalogue screens: every change is one transaction, and each transaction writes its audit entry.
+const catalogues = {
+  branches: source("../branches/actions.ts"),
+  diagnoses: source("../diagnoses/actions.ts"),
+  therapies: source("../therapies/actions.ts"),
+  goals: source("../goals/actions.ts"),
+};
+
+test("every catalogue change writes its audit entry inside its transaction", () => {
+  for (const [name, text] of Object.entries(catalogues)) {
+    const transactions = text.split("prisma.$transaction(").length - 1;
+    const audits = text.split("await writeAudit(tx, {").length - 1;
+    assert.ok(transactions > 0, `${name} has no transactions`);
+    assert.equal(audits, transactions, `${name}: ${audits} audit entries for ${transactions} transactions`);
+  }
+});
+
+test("no catalogue table is written outside a transaction", () => {
+  for (const [name, text] of Object.entries(catalogues)) {
+    assert.doesNotMatch(
+      text,
+      /await prisma\.(branch|diagnosis|therapy|therapyGoal)\.(create|createMany|update|updateMany|delete|deleteMany)\(/,
+      name,
+    );
+  }
+});

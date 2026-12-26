@@ -13,6 +13,7 @@ const state = {
   dbCalls: 0,
   failNextWith: null as { code: string } | null,
   nextId: 1,
+  audit: [] as { actorId: string; action: string; entityType: string; before?: unknown; after?: unknown }[],
 };
 
 // Plain fields, not constructor parameter properties: Node's type stripping rejects those.
@@ -42,6 +43,7 @@ function reset(role: typeof state.role = "ADMIN") {
   state.dbCalls = 0;
   state.failNextWith = null;
   state.nextId = 1;
+  state.audit = [];
 }
 
 const tx = {
@@ -77,6 +79,12 @@ const tx = {
     async delete({ where }: { where: { id: string } }) {
       state.dbCalls += 1;
       state.branches = state.branches.filter((branch) => branch.id !== where.id);
+    },
+  },
+  auditLog: {
+    async create({ data }: { data: (typeof state.audit)[number] }) {
+      state.audit.push(data);
+      return data;
     },
   },
 };
@@ -198,6 +206,31 @@ for (const [name, call] of everyAction) {
     });
   }
 }
+
+// ---- audit ----
+
+test("each branch change is recorded with who made it, and what changed", async () => {
+  reset();
+  await outcome(() => actions.createBranch(form({ name: "Gachibowli" })));
+  await outcome(() => actions.renameBranch(form({ id: "a", name: "Attapur Main" })));
+  await outcome(() => actions.setBranchActive(form({ id: "s", active: "false" })));
+  assert.deepEqual(
+    state.audit.map((row) => [row.action, row.entityType, row.actorId]),
+    [
+      ["branch.create", "Branch", "user"],
+      ["branch.update", "Branch", "user"],
+      ["branch.deactivate", "Branch", "user"],
+    ],
+  );
+  assert.deepEqual(state.audit[1].before, { name: "Attapur" });
+  assert.deepEqual(state.audit[1].after, { name: "Attapur Main" });
+});
+
+test("a refused change writes no audit entry", async () => {
+  reset();
+  await outcome(() => actions.createBranch(form({ name: "attapur" })));
+  assert.equal(state.audit.length, 0);
+});
 
 // ---- create ----
 

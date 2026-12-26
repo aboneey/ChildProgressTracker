@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/db";
 import { requireRole } from "@/server/auth/guards";
+import { writeAudit } from "@/server/audit/log";
 import { finishWrite, formText, SERIALIZABLE, type WriteResult } from "@/server/catalogues/flow";
 import {
   BUILT_IN_REASON,
@@ -20,7 +21,7 @@ const DUPLICATE = "A diagnosis with this name or short form already exists.";
 const NOT_FOUND = "That diagnosis was not found. It may have been deleted.";
 
 export async function createDiagnosis(formData: FormData): Promise<void> {
-  await requireRole(["ADMIN"]);
+  const actor = await requireRole(["ADMIN"]);
   const rawName = formText(formData, "name");
   const rawCode = formText(formData, "code");
 
@@ -38,12 +39,19 @@ export async function createDiagnosis(formData: FormData): Promise<void> {
           return { error: code.error };
         }
         const last = await tx.diagnosis.aggregate({ _max: { sortOrder: true } });
-        await tx.diagnosis.create({
+        const created = await tx.diagnosis.create({
           data: {
             name: name.name,
             code: code.code,
             sortOrder: (last._max.sortOrder ?? 0) + 10,
           },
+        });
+        await writeAudit(tx, {
+          actorId: actor.id,
+          action: "diagnosis.create",
+          entityType: "Diagnosis",
+          entityId: created.id,
+          after: { name: name.name, code: code.code, active: true },
         });
         return { notice: `Added ${name.name}.` };
       }, SERIALIZABLE),
@@ -52,7 +60,7 @@ export async function createDiagnosis(formData: FormData): Promise<void> {
 }
 
 export async function updateDiagnosis(formData: FormData): Promise<void> {
-  await requireRole(["ADMIN"]);
+  const actor = await requireRole(["ADMIN"]);
   const id = formText(formData, "id");
   const rawName = formText(formData, "name");
   const rawCode = formText(formData, "code");
@@ -80,6 +88,14 @@ export async function updateDiagnosis(formData: FormData): Promise<void> {
           return { error: code.error };
         }
         await tx.diagnosis.update({ where: { id }, data: { name: name.name, code: code.code } });
+        await writeAudit(tx, {
+          actorId: actor.id,
+          action: "diagnosis.update",
+          entityType: "Diagnosis",
+          entityId: id,
+          before: { name: target.name, code: target.code },
+          after: { name: name.name, code: code.code },
+        });
         return { notice: `Saved ${name.name}.` };
       }, SERIALIZABLE),
     DUPLICATE,
@@ -87,7 +103,7 @@ export async function updateDiagnosis(formData: FormData): Promise<void> {
 }
 
 export async function setDiagnosisActive(formData: FormData): Promise<void> {
-  await requireRole(["ADMIN"]);
+  const actor = await requireRole(["ADMIN"]);
   const id = formText(formData, "id");
   const active = formText(formData, "active") === "true";
 
@@ -109,6 +125,14 @@ export async function setDiagnosisActive(formData: FormData): Promise<void> {
           return { error: state.toggleReason };
         }
         await tx.diagnosis.update({ where: { id }, data: { active } });
+        await writeAudit(tx, {
+          actorId: actor.id,
+          action: active ? "diagnosis.activate" : "diagnosis.deactivate",
+          entityType: "Diagnosis",
+          entityId: id,
+          before: { active: target.active },
+          after: { active },
+        });
         return { notice: active ? `${target.name} is active.` : `${target.name} is deactivated.` };
       }, SERIALIZABLE),
     DUPLICATE,
@@ -116,7 +140,7 @@ export async function setDiagnosisActive(formData: FormData): Promise<void> {
 }
 
 export async function deleteDiagnosis(formData: FormData): Promise<void> {
-  await requireRole(["ADMIN"]);
+  const actor = await requireRole(["ADMIN"]);
   const id = formText(formData, "id");
 
   await finishWrite(
@@ -137,6 +161,13 @@ export async function deleteDiagnosis(formData: FormData): Promise<void> {
           return { error: state.deleteReason };
         }
         await tx.diagnosis.delete({ where: { id } });
+        await writeAudit(tx, {
+          actorId: actor.id,
+          action: "diagnosis.delete",
+          entityType: "Diagnosis",
+          entityId: id,
+          before: { name: target.name, code: target.code, active: target.active },
+        });
         return { notice: `Deleted ${target.name}.` };
       }, SERIALIZABLE),
     DUPLICATE,
