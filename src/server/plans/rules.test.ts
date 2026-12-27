@@ -2,12 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   CUSTOM_GOALS_MAX,
-  FOCUS_MAX,
   monthLabel,
   monthStartOf,
   parseCustomGoals,
   prefilledTherapist,
-  reviewFocus,
   reviewGoalChoice,
   reviewPlanSave,
   reviewTherapistForSession,
@@ -46,14 +44,7 @@ test("a month is shown in words", () => {
   assert.equal(monthLabel("2026-12-01"), "December 2026");
 });
 
-// ---- focus and therapist ----
-
-test("a focus note is trimmed, a blank one is stored as none, and the limit is enforced", () => {
-  assert.deepEqual(reviewFocus("  Sit with support  "), { error: "", focus: "Sit with support" });
-  assert.deepEqual(reviewFocus("   "), { error: "", focus: null });
-  assert.equal(reviewFocus("x".repeat(FOCUS_MAX)).error, "");
-  assert.match(reviewFocus("x".repeat(FOCUS_MAX + 1)).error, /1000 characters/);
-});
+// ---- therapist ----
 
 test("a therapist working with the child on that therapy can be chosen; others cannot", () => {
   assert.deepEqual(reviewTherapistForSession("asha", "pt", pairings), { error: "", therapistId: "asha" });
@@ -120,13 +111,13 @@ const existing = [
 ];
 
 function session(overrides: Partial<SessionInput> & { id: string }): SessionInput {
-  return { therapistId: "", focus: "", goalIds: [], customGoals: "", ...overrides };
+  return { therapistId: "", goalIds: [], customGoals: "", ...overrides };
 }
 
 test("a valid plan produces one update per session, with its goals", () => {
   const result = reviewPlanSave(
     [
-      session({ id: "s1", therapistId: "asha", focus: "Standing balance", goalIds: ["g-head", "g-sit"], customGoals: "Hold a cup" }),
+      session({ id: "s1", therapistId: "asha", goalIds: ["g-head", "g-sit"], customGoals: "Hold a cup" }),
       session({ id: "s2", goalIds: ["g-yes"] }),
     ],
     existing,
@@ -137,7 +128,6 @@ test("a valid plan produces one update per session, with its goals", () => {
   assert.deepEqual(result.updates[0], {
     id: "s1",
     therapistId: "asha",
-    focus: "Standing balance",
     goals: [
       { goalId: "g-head", title: "Head control" },
       { goalId: "g-sit", title: "Sit with support" },
@@ -177,7 +167,7 @@ test("a session that was added or removed by someone else is refused, not silent
   );
 });
 
-test("one bad therapist, focus note or goal refuses the whole plan, so nothing is half-saved", () => {
+test("one bad therapist or goal refuses the whole plan, so nothing is half-saved", () => {
   const result = reviewPlanSave(
     [session({ id: "s1", therapistId: "asha" }), session({ id: "s2", goalIds: ["g-old"] })],
     existing,

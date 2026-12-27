@@ -4,7 +4,7 @@
 import type { Pairing } from "@/server/children/eligibility";
 import { GOAL_TITLE_MAX, goalKey } from "@/server/goals/rules";
 
-export const FOCUS_MAX = 1000;
+
 export const CUSTOM_GOALS_MAX = 20;
 
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -39,13 +39,6 @@ export function monthLabel(monthStart: string): string {
   return new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", month: "long", year: "numeric" }).format(date);
 }
 
-export function reviewFocus(raw: string): { error: string; focus: string | null } {
-  const focus = raw.trim();
-  if (focus.length > FOCUS_MAX) {
-    return { error: `Use ${FOCUS_MAX} characters or fewer for the focus of a session.`, focus: null };
-  }
-  return { error: "", focus: focus === "" ? null : focus };
-}
 
 // The therapist a session may be given: one who is working with the child on that therapy.
 // Blank means no therapist yet.
@@ -130,7 +123,6 @@ export function reviewGoalChoice(
 export type SessionInput = {
   id: string;
   therapistId: string;
-  focus: string;
   goalIds: readonly string[];
   customGoals: string;
 };
@@ -146,7 +138,6 @@ export type PlannedGoal = { goalId: string | null; title: string };
 export type SessionUpdate = {
   id: string;
   therapistId: string | null;
-  focus: string | null;
   goals: PlannedGoal[];
 };
 
@@ -181,10 +172,6 @@ export function reviewPlanSave(
     if (!current) {
       return refuse(CHANGED);
     }
-    const focus = reviewFocus(session.focus);
-    if (focus.error) {
-      return refuse(focus.error);
-    }
     const therapist = reviewTherapistForSession(session.therapistId, current.therapyId, pairings);
     if (therapist.error) {
       return refuse(therapist.error);
@@ -209,7 +196,6 @@ export function reviewPlanSave(
     updates.push({
       id: session.id,
       therapistId: therapist.therapistId,
-      focus: focus.focus,
       goals: [
         ...chosen.goals.map((goal) => ({ goalId: goal.goalId, title: goal.title })),
         ...own.goals.map((title) => ({ goalId: null, title })),

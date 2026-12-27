@@ -53,7 +53,18 @@ test("the old plan address redirects to the month", () => {
 });
 
 test("the plan screen uses the decided wording: Activate and Save Draft", () => {
+  const setup = source("../../app/(portal)/children/plan-setup-form.tsx");
   assert.match(planPage, /Activate plan/);
-  assert.match(planPage, /Save Draft/);
-  assert.doesNotMatch(planPage, /Approve plan|>\s*Save plan\s*</);
+  assert.match(setup, /Save Draft/);
+  assert.doesNotMatch(planPage + setup, /Approve plan|>\s*Save plan\s*</);
+});
+
+test("the draft plan uses the setup screen, with one tab per service and the save that the rules check", () => {
+  const setup = source("../../app/(portal)/children/plan-setup-form.tsx");
+  assert.match(planPage, /<PlanSetupForm/);
+  assert.match(setup, /<form action=\{savePlan\}/);
+  assert.match(setup, /role="tablist"/);
+  for (const field of ["sessionId", "therapist_", "goal_", "custom_"]) {
+    assert.match(setup, new RegExp(field), `the setup screen does not post ${field}`);
+  }
 });

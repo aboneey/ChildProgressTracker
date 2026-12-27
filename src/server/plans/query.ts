@@ -23,7 +23,7 @@ export async function planForChild(childId: string, monthStart: string) {
         orderBy: [{ sortOrder: "asc" }, { therapy: { name: "asc" } }],
         select: {
           id: true,
-          focus: true,
+
           therapistId: true,
           therapy: { select: { id: true, name: true, code: true } },
           goals: {

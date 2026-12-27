@@ -1309,6 +1309,126 @@ details .form {
   font-weight: 650;
 }
 
+/* Initial monthly plan setup: service tabs, a goal catalogue and the goals chosen for the month side by side. */
+.plan-setup {
+  display: grid;
+  gap: 16px;
+}
+
+.setup-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.setup-tab {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--color-slate-700);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.setup-tab--active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.setup-pane[hidden] {
+  display: none;
+}
+
+.setup-pane {
+  display: grid;
+  gap: 14px;
+}
+
+.setup-columns {
+  display: grid;
+  gap: 14px;
+}
+
+@media (min-width: 800px) {
+  .setup-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.setup-panel {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.setup-panel h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.setup-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setup-goal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.setup-goal input {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.setup-goal span:nth-child(2) {
+  flex: 1 1 auto;
+}
+
+.setup-goal.is-added {
+  border-color: var(--accent);
+  background: var(--color-primary-50);
+}
+
+.setup-add {
+  color: var(--color-slate-600);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.setup-selected {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.setup-selected > span:first-child {
+  flex: 1 1 100%;
+}
+
 /* Services in two columns, as in the mockup: each tick box and name is one aligned tile. */
 .chip-grid .chip-row {
   display: grid;

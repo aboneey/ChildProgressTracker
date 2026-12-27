@@ -218,7 +218,6 @@ model PlanSession {
   therapy     Therapy           @relation(fields: [therapyId], references: [id], onDelete: Restrict)
   therapistId String?
   therapist   User?             @relation("PlanSessionTherapist", fields: [therapistId], references: [id], onDelete: Restrict)
-  focus       String?
   sortOrder   Int               @default(0)
   goals       PlanSessionGoal[]
 

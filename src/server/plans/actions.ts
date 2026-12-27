@@ -120,7 +120,7 @@ export async function savePlan(formData: FormData): Promise<void> {
     return {
       id,
       therapistId: String(formData.get(`therapist_${id}`) ?? ""),
-      focus: String(formData.get(`focus_${id}`) ?? ""),
+
       goalIds: formData.getAll(`goal_${id}`).map(String),
       customGoals: String(formData.get(`custom_${id}`) ?? ""),
     };
@@ -188,7 +188,7 @@ export async function savePlan(formData: FormData): Promise<void> {
         for (const update of reviewed.updates) {
           await tx.planSession.update({
             where: { id: update.id },
-            data: { therapistId: update.therapistId, focus: update.focus },
+            data: { therapistId: update.therapistId },
           });
           if (update.goals.length > 0) {
             await tx.planSessionGoal.createMany({
@@ -209,7 +209,7 @@ export async function savePlan(formData: FormData): Promise<void> {
 }
 
 const PLAN_MESSAGES: Record<PlanAction, string> = {
-  approve: "Plan approved for the month.",
+  approve: "Plan activated for the month.",
   pause: "Plan paused. No new plan opens while it is paused.",
   resume: "Plan resumed.",
 };
@@ -237,14 +237,16 @@ async function changePlanStatus(specialistId: string, formData: FormData, action
           select: {
             status: true,
             child: { select: { specialistId: true } },
-            sessions: { select: { therapistId: true } },
+            sessions: { select: { therapistId: true, therapy: { select: { name: true } } } },
           },
         });
         if (!plan || plan.child.specialistId !== specialistId) {
           return { error: "That plan was not found." };
         }
-        const withoutTherapist = plan.sessions.filter((session) => !session.therapistId).length;
-        const transition = reviewPlanTransition(plan.status, action, withoutTherapist);
+        const servicesWithoutTherapist = plan.sessions
+          .filter((session) => !session.therapistId)
+          .map((session) => session.therapy.name);
+        const transition = reviewPlanTransition(plan.status, action, servicesWithoutTherapist);
         if (transition.error || transition.next === null) {
           return { error: transition.error };
         }

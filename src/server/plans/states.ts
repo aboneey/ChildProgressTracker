@@ -65,7 +65,7 @@ export function directoryKpis(states: readonly DirectoryState[]): {
   };
 }
 
-// An approved plan (active or paused) is locked: its sessions, therapists, focus and goals cannot be
+// An approved plan (active or paused) is locked: its sessions, therapists and goals cannot be
 // changed. Only a draft can be edited. (Revising an approved plan is not built yet.)
 export function reviewPlanEditable(status: PlanState): string {
   return status === "DRAFT" ? "" : "This plan is approved and locked, so it cannot be changed.";
@@ -73,27 +73,31 @@ export function reviewPlanEditable(status: PlanState): string {
 
 export type PlanAction = "approve" | "pause" | "resume";
 
+// Activation needs a therapist for every enrolled service. The message names the services that have none.
+export function missingTherapistMessage(serviceNames: readonly string[]): string {
+  return `Activation needs a therapist for every enrolled service. Not set: ${serviceNames.join(", ")}. Choose a therapist for each one, save the draft, then activate.`;
+}
+
 export function reviewPlanTransition(
   current: PlanState,
   action: PlanAction,
-  sessionsWithoutTherapist: number,
+  servicesWithoutTherapist: readonly string[],
 ): { error: string; next: PlanState | null } {
   const refuse = (error: string) => ({ error, next: null });
   switch (action) {
     case "approve":
       if (current === "ACTIVE") {
-        return refuse("This plan is already approved.");
+        return refuse("This plan is already active.");
       }
       if (current === "PAUSED") {
-        return refuse("This plan is paused. Resume it instead of approving it again.");
+        return refuse("This plan is paused. Resume it instead of activating it again.");
       }
-      if (sessionsWithoutTherapist > 0) {
-        const count = sessionsWithoutTherapist === 1 ? "1 session has" : `${sessionsWithoutTherapist} sessions have`;
-        return refuse(`${count} no therapist yet. Choose a therapist for every session before approving.`);
+      if (servicesWithoutTherapist.length > 0) {
+        return refuse(missingTherapistMessage(servicesWithoutTherapist));
       }
       return { error: "", next: "ACTIVE" };
     case "pause":
-      return current === "ACTIVE" ? { error: "", next: "PAUSED" } : refuse("Only an approved plan can be paused.");
+      return current === "ACTIVE" ? { error: "", next: "PAUSED" } : refuse("Only an active plan can be paused.");
     case "resume":
       return current === "PAUSED" ? { error: "", next: "ACTIVE" } : refuse("Only a paused plan can be resumed.");
   }
