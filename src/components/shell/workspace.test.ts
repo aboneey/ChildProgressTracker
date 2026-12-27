@@ -26,7 +26,7 @@ test("an administrator sees the first two steps and Progress Reports, but not th
 
 test("the settings step points at the settings section of the child's page", () => {
   const settings = workspaceTabs("ADMIN", "c 1", "proforma").find((tab) => tab.id === "settings");
-  assert.equal(settings?.href, "/children/c%201#settings");
+  assert.equal(settings?.href, "/children/c%201/settings");
 });
 
 test("Progress Reports has no link until it is built", () => {

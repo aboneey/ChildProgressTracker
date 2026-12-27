@@ -39,6 +39,8 @@ export type IntakeDraft = {
   diagnosisIds: string[];
   otherDiagnosisText: string;
   therapyIds: string[];
+  /** The "Others / specify" service is ticked. Its text box is shown only then. */
+  otherServiceChosen: boolean;
   otherServiceText: string;
 };
 
@@ -98,6 +100,7 @@ export function emptyIntakeDraft(lockedSpecialistId = ""): IntakeDraft {
     diagnosisIds: [],
     otherDiagnosisText: "",
     therapyIds: [],
+    otherServiceChosen: false,
     otherServiceText: "",
   };
 }
@@ -161,9 +164,9 @@ export function reviewIntake(
     address: optional(draft.address),
     udidNumber: udid === "" ? null : udid,
     diagnosisIds: [],
-    otherDiagnosisText: optional(draft.otherDiagnosisText),
+    otherDiagnosisText: null,
     therapyIds: [],
-    otherServiceText: optional(draft.otherServiceText),
+    otherServiceText: null,
     intakeStatus: mode === "complete" ? "COMPLETE" : "DRAFT",
   };
   const fail = (error: string): IntakeReview => ({ error, value, warnings: [] });
@@ -213,9 +216,11 @@ export function reviewIntake(
   }
   value.diagnosisIds = diagnoses.ids;
   const otherDiagnosis = isOtherDiagnosis(diagnoses.ids, catalogue);
-  if (value.otherDiagnosisText !== null && !otherDiagnosis) {
+  if (!otherDiagnosis && draft.otherDiagnosisText.trim() !== "") {
     return fail("Tick Others / specify before writing a diagnosis in the text box.");
   }
+  // Kept, possibly empty, whenever Others is ticked, so the tick survives a save.
+  value.otherDiagnosisText = otherDiagnosis ? (optional(draft.otherDiagnosisText) ?? "") : null;
   if (value.otherDiagnosisText !== null && value.otherDiagnosisText.length > OTHER_TEXT_MAX) {
     return fail(`Use ${OTHER_TEXT_MAX} characters or fewer for the diagnosis text.`);
   }
@@ -225,6 +230,10 @@ export function reviewIntake(
     return fail(services.error);
   }
   value.therapyIds = services.therapyIds;
+  if (!draft.otherServiceChosen && draft.otherServiceText.trim() !== "") {
+    return fail("Tick Others / specify before writing a service in the text box.");
+  }
+  value.otherServiceText = draft.otherServiceChosen ? (optional(draft.otherServiceText) ?? "") : null;
   if (value.otherServiceText !== null && value.otherServiceText.length > OTHER_TEXT_MAX) {
     return fail(`Use ${OTHER_TEXT_MAX} characters or fewer for the service text.`);
   }
@@ -239,11 +248,14 @@ export function reviewIntake(
     if (value.diagnosisIds.length === 0) {
       return fail("Choose at least one diagnosis.");
     }
-    if (otherDiagnosis && value.otherDiagnosisText === null) {
+    if (otherDiagnosis && !value.otherDiagnosisText) {
       return fail("Describe the diagnosis under Others / specify.");
     }
-    if (value.therapyIds.length === 0 && value.otherServiceText === null) {
-      return fail("Choose at least one enrolled service, or describe one under Others.");
+    if (draft.otherServiceChosen && !value.otherServiceText) {
+      return fail("Describe the service under Others / specify.");
+    }
+    if (value.therapyIds.length === 0 && !value.otherServiceText) {
+      return fail("Choose at least one enrolled service, or describe one under Others / specify.");
     }
   }
 

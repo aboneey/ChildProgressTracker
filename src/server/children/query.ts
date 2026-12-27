@@ -17,7 +17,10 @@ export type ChildListItem = Prisma.ChildGetPayload<{ include: typeof listInclude
 const detailInclude = {
   specialist: { select: { id: true, name: true, active: true } },
   branch: { select: { id: true, name: true, active: true } },
-  diagnoses: { select: { diagnosisId: true } },
+  diagnoses: {
+    orderBy: { diagnosis: { sortOrder: "asc" } },
+    select: { diagnosisId: true, diagnosis: { select: { name: true, active: true } } },
+  },
   assignments: {
     orderBy: { user: { name: "asc" } },
     select: {

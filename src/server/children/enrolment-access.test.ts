@@ -2,17 +2,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-// Structural check for the child form and its save path. Saving must check the role first (an
-// administrator or a specialist), limit a specialist to their own children, apply the pairing
-// rules on the server (not only in the browser), write enrolments and pairings in one transaction,
-// and derive the child's therapist list from those pairings.
+// Structural check for the child save path (saveChild). Saving must check the role first (an
+// administrator or a specialist), limit a specialist to their own children, apply the pairing rules on
+// the server (not only in the browser), write enrolments and pairings in one transaction, and derive the
+// child's therapist list from those pairings. The settings screen is checked in settings-access.test.ts.
 
 function source(path: string): string {
   return readFileSync(new URL(path, import.meta.url), "utf8");
 }
 
 const actions = source("./actions.ts");
-const form = source("../../app/(portal)/children/child-form.tsx");
 
 test("saving a child checks for an administrator or a specialist before it reads or writes anything", () => {
   const guard = actions.indexOf('await requireRole(["ADMIN", "SPECIALIST"]);');
@@ -54,24 +53,4 @@ test("pairings are removed before the enrolments they depend on", () => {
 test("the child's therapist list is derived from the pairings, so access follows the pairings", () => {
   assert.match(actions, /assignedUserIds\(reviewed\.pairings\)/);
   assert.doesNotMatch(actions, /therapistIds/);
-});
-
-test("the form offers each therapy's therapists through the shared rule, so browser and server agree", () => {
-  assert.match(form, /therapistsForTherapy\(/);
-  assert.match(form, /name="pairing"/);
-  assert.match(form, /name="enrolledTherapy"/);
-});
-
-test("unticking a therapy also clears the therapist chosen for it in the browser", () => {
-  assert.match(form, /setPairs\(\(current\) => current\.filter\(\(pairing\) => pairing\.therapyId !== therapyId\)\)/);
-});
-
-test("a therapist attached to the child but paired with no therapy is warned about", () => {
-  assert.match(form, /unpairedNames/);
-  assert.match(source("../../app/(portal)/children/[id]/page.tsx"), /unpairedNames/);
-});
-
-test("a specialist sees their name in place of the specialist choice, and the server still sets it", () => {
-  assert.match(form, /lockedSpecialist \?/);
-  assert.match(form, /type="hidden" name="specialistId"/);
 });

@@ -41,6 +41,7 @@ function draft(overrides: Partial<IntakeDraft> = {}): IntakeDraft {
     diagnosisIds: [],
     otherDiagnosisText: "",
     therapyIds: [],
+    otherServiceChosen: false,
     otherServiceText: "",
     ...overrides,
   };
@@ -87,13 +88,53 @@ test("a complete record is refused for each missing piece, with a message that n
 
 test("a draft can be saved with a service described under Others, instead of a listed service", () => {
   const review = reviewIntake(
-    draft({ ...complete, therapyIds: [], otherServiceText: "Hydrotherapy at home" }),
+    draft({ ...complete, therapyIds: [], otherServiceChosen: true, otherServiceText: "Hydrotherapy at home" }),
     "complete",
     today,
     catalogue,
   );
   assert.equal(review.error, "");
   assert.equal(review.value.otherServiceText, "Hydrotherapy at home");
+});
+
+test("the service text is kept only with Others / specify ticked, and text without the tick is refused", () => {
+  const unticked = reviewIntake(draft({ therapyIds: ["ot"] }), "draft", today, catalogue);
+  assert.equal(unticked.value.otherServiceText, null);
+  const typedWithoutTick = reviewIntake(draft({ therapyIds: ["ot"], otherServiceText: "Hydro" }), "draft", today, catalogue);
+  assert.match(typedWithoutTick.error, /Tick Others \/ specify before writing a service/);
+  const ticked = reviewIntake(draft({ therapyIds: ["ot"], otherServiceChosen: true, otherServiceText: "Hydro" }), "draft", today, catalogue);
+  assert.equal(ticked.value.otherServiceText, "Hydro");
+});
+
+test("a ticked Others with no text is kept as empty, so the tick survives a save, and must be described to complete", () => {
+  const draftSave = reviewIntake(draft({ therapyIds: ["ot"], otherServiceChosen: true }), "draft", today, catalogue);
+  assert.equal(draftSave.error, "");
+  assert.equal(draftSave.value.otherServiceText, "");
+  const completed = reviewIntake(
+    draft({ fatherName: "Ravi", contactNumber: "9876543210", diagnosisIds: ["asd"], therapyIds: ["ot"], otherServiceChosen: true }),
+    "complete",
+    today,
+    catalogue,
+  );
+  assert.match(completed.error, /Describe the service under Others/);
+});
+
+test("the diagnosis text is kept only with Others ticked, and an empty Others is kept as empty", () => {
+  const others = reviewIntake(draft({ diagnosisIds: ["others"] }), "draft", today, catalogue);
+  assert.equal(others.value.otherDiagnosisText, "");
+  const notTicked = reviewIntake(draft({ diagnosisIds: ["asd"] }), "draft", today, catalogue);
+  assert.equal(notTicked.value.otherDiagnosisText, null);
+});
+
+test("a complete record with only a described Others service, and no listed service, is COMPLETE", () => {
+  const review = reviewIntake(
+    draft({ fatherName: "Ravi", contactNumber: "9876543210", diagnosisIds: ["asd"], therapyIds: [], otherServiceChosen: true, otherServiceText: "Hydro" }),
+    "complete",
+    today,
+    catalogue,
+  );
+  assert.equal(review.error, "");
+  assert.equal(review.value.intakeStatus, "COMPLETE");
 });
 
 test("a mobile number is ten digits starting 6 to 9, with an optional +91 and spaces or dashes", () => {

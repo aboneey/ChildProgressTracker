@@ -24,6 +24,31 @@ test("every field the save action reads is posted by the proforma screen", () =>
   }
 });
 
+test("the admission number and date of admission share one line, as in the mockup", () => {
+  assert.match(form, /className="form-row"[\s\S]*name="code"[\s\S]*name="enrolledOn"/);
+});
+
+test("the date of birth and the calculated age share one line, and the age cannot be typed into", () => {
+  assert.match(form, /className="form-row"[\s\S]*name="dateOfBirth"[\s\S]*className="readonly-value"/);
+  assert.doesNotMatch(form, /name="age"/, "the age is calculated and must not be posted");
+});
+
+test("the contact number and the UDID share one line, with their hints as placeholders so the boxes stay level", () => {
+  assert.match(form, /className="form-row"[\s\S]*name="contactNumber"[\s\S]*name="udidNumber"/);
+  assert.match(form, /name="contactNumber"[\s\S]*?placeholder="10 digits"/);
+});
+
+test("the enrolled services are laid out in two columns, as in the mockup", () => {
+  assert.match(form, /className="chip-grid"[\s\S]*name="enrolledTherapy"/);
+});
+
+test("each Others / specify text box is shown only when its choice is ticked", () => {
+  assert.match(form, /\{diagnosisOther \? \(/);
+  assert.match(form, /\{serviceOther \? \(/);
+  assert.match(form, /name="otherService"[\s\S]*?value="yes"/);
+  assert.match(form, /trailing=\{/);
+});
+
 test("the two buttons send the draft and complete modes the save action expects", () => {
   assert.match(form, /name="mode" value="draft"/);
   assert.match(form, /name="mode" value="complete"/);
@@ -44,12 +69,12 @@ test("a new admission uses the proforma screen, not the old combined form", () =
 
 test("the summary line is read from the form's values and never says a UDID is verified", () => {
   assert.match(form, /intakeSummary\(\{/);
-  assert.match(form, /onChange=\{\(event\) => setSummary\(summaryOf\(new FormData\(event\.currentTarget\)/);
+  assert.match(form, /onChange=\{\(event\) => \{[\s\S]*?setSummary\(summaryOf\(form, branchNames\)\);/);
   assert.match(form, /className="intake-summary"/);
   assert.doesNotMatch(form, /verified/i);
 });
 
-test("the sensitive values are not shown in the child's facts panel", () => {
-  const facts = childPage.slice(childPage.indexOf("<dl className=\"facts panel\">"), childPage.indexOf("</dl>"));
-  assert.doesNotMatch(facts, /udid|contact|address/i);
+test("the child's page shows the proforma only, without the old facts panel above it", () => {
+  assert.doesNotMatch(childPage, /facts panel/);
+  assert.match(childPage, /<IntakeForm/);
 });

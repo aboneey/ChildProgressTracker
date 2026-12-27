@@ -38,6 +38,7 @@ function draftFromForm(formData: FormData): IntakeDraft {
     diagnosisIds: formData.getAll("diagnosis").map(String),
     otherDiagnosisText: text(formData, "otherDiagnosisText"),
     therapyIds: formData.getAll("enrolledTherapy").map(String),
+    otherServiceChosen: formData.get("otherService") === "yes",
     otherServiceText: text(formData, "otherServiceText"),
   };
 }

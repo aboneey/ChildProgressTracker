@@ -8,6 +8,14 @@ import { saveIntake, type IntakeFormState } from "@/server/children/intake-actio
 import { intakeSummary } from "@/server/children/intake-summary";
 import { ageLabel } from "@/server/children/profile";
 
+// Whether each "Others / specify" choice is ticked, read from the form. Its text box is shown only when ticked.
+function othersOf(form: FormData, othersDiagnosisId: string | null): { diagnosis: boolean; service: boolean } {
+  return {
+    diagnosis: othersDiagnosisId !== null && form.getAll("diagnosis").map(String).includes(othersDiagnosisId),
+    service: form.get("otherService") === "yes",
+  };
+}
+
 // The summary line reads the form's current values, so it changes as the person types or ticks a box.
 function summaryOf(form: FormData, branchNames: ReadonlyMap<string, string>): string[] {
   return intakeSummary({
@@ -48,6 +56,11 @@ export function IntakeForm({
   const age = ageLabel(dateOfBirth, today);
   const formRef = useRef<HTMLFormElement>(null);
   const branchNames = useMemo(() => new Map(branches.map((branch) => [branch.id, branch.name])), [branches]);
+  const othersDiagnosisId = diagnoses.find((diagnosis) => diagnosis.isOther)?.id ?? null;
+  const [diagnosisOther, setDiagnosisOther] = useState(
+    () => othersDiagnosisId !== null && state.diagnosisIds.includes(othersDiagnosisId),
+  );
+  const [serviceOther, setServiceOther] = useState(state.otherServiceChosen);
   const [summary, setSummary] = useState(() =>
     intakeSummary({
       branchName: branchNames.get(state.branchId) ?? null,
@@ -77,6 +90,7 @@ export function IntakeForm({
     state.diagnosisIds.join(","),
     state.otherDiagnosisText,
     state.therapyIds.join(","),
+    String(state.otherServiceChosen),
     state.otherServiceText,
     state.warnings.join("|"),
   ].join("|");
@@ -84,9 +98,13 @@ export function IntakeForm({
   // After a failed save the form is redrawn with the saved values, so the summary is read again from it.
   useEffect(() => {
     if (formRef.current) {
-      setSummary(summaryOf(new FormData(formRef.current), branchNames));
+      const form = new FormData(formRef.current);
+      setSummary(summaryOf(form, branchNames));
+      const others = othersOf(form, othersDiagnosisId);
+      setDiagnosisOther(others.diagnosis);
+      setServiceOther(others.service);
     }
-  }, [formKey, branchNames]);
+  }, [formKey, branchNames, othersDiagnosisId]);
 
   return (
     <form
@@ -94,7 +112,13 @@ export function IntakeForm({
       className="intake-form"
       key={formKey}
       ref={formRef}
-      onChange={(event) => setSummary(summaryOf(new FormData(event.currentTarget), branchNames))}
+      onChange={(event) => {
+        const form = new FormData(event.currentTarget);
+        setSummary(summaryOf(form, branchNames));
+        const others = othersOf(form, othersDiagnosisId);
+        setDiagnosisOther(others.diagnosis);
+        setServiceOther(others.service);
+      }}
     >
       {childId ? <input type="hidden" name="id" value={childId} /> : null}
       {state.error ? (
@@ -113,14 +137,16 @@ export function IntakeForm({
           <details className="intake-section" open>
             <summary>A. Administrative and branch</summary>
             <div className="form">
-              <label>
-                Admission no.
-                <input name="code" required maxLength={20} defaultValue={state.code} autoComplete="off" />
-              </label>
-              <label>
-                Date of admission
-                <input name="enrolledOn" type="date" required max={today} defaultValue={state.enrolledOn} />
-              </label>
+              <div className="form-row">
+                <label>
+                  Admission no.
+                  <input name="code" required maxLength={20} defaultValue={state.code} autoComplete="off" />
+                </label>
+                <label>
+                  Date of admission
+                  <input name="enrolledOn" type="date" required max={today} defaultValue={state.enrolledOn} />
+                </label>
+              </div>
               <label>
                 Centre branch
                 <select name="branchId" required defaultValue={state.branchId}>
@@ -193,20 +219,25 @@ export function IntakeForm({
                 Student full name
                 <input name="name" required maxLength={80} defaultValue={state.name} autoComplete="off" />
               </label>
-              <label>
-                Date of birth
-                <input
-                  name="dateOfBirth"
-                  type="date"
-                  required
-                  max={today}
-                  defaultValue={state.dateOfBirth}
-                  onChange={(event) => setDateOfBirth(event.target.value)}
-                />
-              </label>
-              <p className="hint" aria-live="polite">
-                Age: {age || "not yet known"}
-              </p>
+              <div className="form-row">
+                <label>
+                  Date of birth
+                  <input
+                    name="dateOfBirth"
+                    type="date"
+                    required
+                    max={today}
+                    defaultValue={state.dateOfBirth}
+                    onChange={(event) => setDateOfBirth(event.target.value)}
+                  />
+                </label>
+                <label>
+                  Age
+                  <output className="readonly-value" aria-live="polite">
+                    {age || <span className="hint">Set the date of birth</span>}
+                  </output>
+                </label>
+              </div>
               <label>
                 Father&apos;s name
                 <input name="fatherName" maxLength={80} defaultValue={state.fatherName} autoComplete="off" />
@@ -215,21 +246,30 @@ export function IntakeForm({
                 Mother&apos;s name
                 <input name="motherName" maxLength={80} defaultValue={state.motherName} autoComplete="off" />
               </label>
-              <label>
-                Contact number <span className="hint">(parent or guardian, 10 digits)</span>
-                <input
-                  name="contactNumber"
-                  type="tel"
-                  inputMode="tel"
-                  maxLength={16}
-                  defaultValue={state.contactNumber}
-                  autoComplete="off"
-                />
-              </label>
-              <label>
-                UDID number <span className="hint">(as printed on the disability card)</span>
-                <input name="udidNumber" maxLength={40} defaultValue={state.udidNumber} autoComplete="off" />
-              </label>
+              <div className="form-row">
+                <label>
+                  Contact number
+                  <input
+                    name="contactNumber"
+                    type="tel"
+                    inputMode="tel"
+                    maxLength={16}
+                    placeholder="10 digits"
+                    defaultValue={state.contactNumber}
+                    autoComplete="off"
+                  />
+                </label>
+                <label>
+                  UDID number
+                  <input
+                    name="udidNumber"
+                    maxLength={40}
+                    placeholder="As on the card"
+                    defaultValue={state.udidNumber}
+                    autoComplete="off"
+                  />
+                </label>
+              </div>
               <label>
                 Residential address
                 <textarea name="address" rows={3} maxLength={500} defaultValue={state.address} />
@@ -251,29 +291,53 @@ export function IntakeForm({
                 }))}
                 defaultValues={state.diagnosisIds}
               />
-              <label>
-                Others / specify <span className="hint">(needed when Others is ticked)</span>
-                <textarea name="otherDiagnosisText" rows={2} maxLength={300} defaultValue={state.otherDiagnosisText} />
-              </label>
+              {diagnosisOther ? (
+                <label>
+                  Others / specify
+                  <input
+                    name="otherDiagnosisText"
+                    maxLength={300}
+                    placeholder="Describe the diagnosis"
+                    defaultValue={state.otherDiagnosisText}
+                    autoComplete="off"
+                  />
+                </label>
+              ) : null}
             </div>
           </details>
 
           <details className="intake-section" open>
             <summary>D. Enrolled services</summary>
             <div className="form">
-              <ChipGroup
-                legend="Services the child is enrolled for"
-                name="enrolledTherapy"
-                options={therapies.map((therapy) => ({
-                  value: therapy.id,
-                  label: therapy.active ? therapy.name : `${therapy.name} · Deactivated`,
-                }))}
-                defaultValues={state.therapyIds}
-              />
-              <label>
-                Others (specify service)
-                <input name="otherServiceText" maxLength={300} defaultValue={state.otherServiceText} autoComplete="off" />
-              </label>
+              <div className="chip-grid">
+                <ChipGroup
+                  legend="Services the child is enrolled for"
+                  name="enrolledTherapy"
+                  options={therapies.map((therapy) => ({
+                    value: therapy.id,
+                    label: therapy.active ? therapy.name : `${therapy.name} · Deactivated`,
+                  }))}
+                  defaultValues={state.therapyIds}
+                  trailing={
+                    <label className="chip">
+                      <input
+                        type="checkbox"
+                        name="otherService"
+                        value="yes"
+                        checked={serviceOther}
+                        onChange={(event) => setServiceOther(event.target.checked)}
+                      />
+                      <span>Others / specify</span>
+                    </label>
+                  }
+                />
+              </div>
+              {serviceOther ? (
+                <label>
+                  Others (specify service)
+                  <input name="otherServiceText" maxLength={300} defaultValue={state.otherServiceText} autoComplete="off" />
+                </label>
+              ) : null}
             </div>
           </details>
         </div>
