@@ -1,15 +1,14 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { StatusPill } from "@/components/shell/status-pill";
 import { pairingKey, type Pairing } from "@/server/children/eligibility";
 import { saveSettings, type SettingsFormState } from "@/server/children/settings-actions";
 
+// An enrolled service. Only enrolled services are shown on this screen; enrolments are set on the proforma.
 export type SettingsService = {
   id: string;
   name: string;
   active: boolean;
-  enrolled: boolean;
   /** Therapists who may be chosen for this service: active and qualified in the child's branch, or already paired. */
   therapists: { id: string; name: string; active: boolean }[];
 };
@@ -31,7 +30,6 @@ export function SettingsForm({
   lockedSpecialist,
   branchName,
   admittedOn,
-  cadenceLabel,
   diagnoses,
   services,
   unassigned,
@@ -43,7 +41,6 @@ export function SettingsForm({
   lockedSpecialist?: { id: string; name: string };
   branchName: string;
   admittedOn: string;
-  cadenceLabel: string;
   /** Intake diagnoses, shown read-only. Each is the name, with a flag for deactivated ones. */
   diagnoses: { name: string; active: boolean }[];
   services: SettingsService[];
@@ -52,7 +49,6 @@ export function SettingsForm({
 }) {
   const [state, action, pending] = useActionState(saveSettings, initial);
   const formRef = useRef<HTMLFormElement>(null);
-  const enrolledCount = services.filter((service) => service.enrolled).length;
   const [mapped, setMapped] = useState(() => new Set(initial.pairings.map((pairing) => pairing.therapyId)).size);
 
   // A failed save redraws the form with the values that were chosen, so the count is read again from it.
@@ -92,22 +88,23 @@ export function SettingsForm({
           <section className="intake-section" aria-labelledby="settings-lead">
             <h2 id="settings-lead">A. Clinical lead and intake summary</h2>
             <div className="form">
-              <p>
-                <StatusPill variant="branch">Filtered by branch: {branchName}</StatusPill>
-              </p>
               {lockedSpecialist ? (
                 <>
-                  <p>
-                    <strong>Lead child specialist</strong>
-                    <br />
-                    {lockedSpecialist.name}
-                  </p>
+                  <label>
+                    Lead child specialist
+                    <output className="readonly-value settings-highlight">{lockedSpecialist.name}</output>
+                  </label>
                   <input type="hidden" name="specialistId" value={lockedSpecialist.id} />
                 </>
               ) : (
                 <label>
                   Lead child specialist
-                  <select name="specialistId" required defaultValue={state.specialistId}>
+                  <select
+                    name="specialistId"
+                    required
+                    defaultValue={state.specialistId}
+                    className="settings-highlight"
+                  >
                     {specialists.map((person) => (
                       <option key={person.id} value={person.id}>
                         {person.name}
@@ -117,13 +114,10 @@ export function SettingsForm({
                   </select>
                 </label>
               )}
-              <p>
-                <strong>Admission date</strong>
-                <br />
-                {admittedOn}
-                <br />
-                <span className="hint">Set on the student proforma.</span>
-              </p>
+              <label>
+                Admission date
+                <output className="readonly-value settings-highlight">{admittedOn}</output>
+              </label>
               <div>
                 <strong>Intake medical diagnoses</strong>
                 <p className="chip-row" aria-label="Intake medical diagnoses">
@@ -135,13 +129,7 @@ export function SettingsForm({
                         </span>
                       ))}
                 </p>
-                <span className="hint">Synced from the student proforma.</span>
               </div>
-              <p>
-                <strong>Tracking cadence</strong>
-                <br />
-                {cadenceLabel}
-              </p>
             </div>
           </section>
         </div>
@@ -150,48 +138,34 @@ export function SettingsForm({
           <section className="intake-section" aria-labelledby="settings-services">
             <h2 id="settings-services">B. Enrolled services and branch therapist mapping</h2>
             <div className="form">
-              <p className="hint">
-                Choose one therapist from {branchName} for each enrolled service. Services the child is not enrolled
-                for are shown greyed out.
-              </p>
+              <p className="hint">Choose one therapist from {branchName} for each enrolled service.</p>
               <div className="service-grid">
                 {services.map((service) => {
                   const chosen = chosenFor(service.id);
                   return (
-                    <div
-                      key={service.id}
-                      className={service.enrolled ? "service-card is-enrolled" : "service-card is-not-enrolled"}
-                    >
+                    <div key={service.id} className="service-card is-enrolled">
                       <p>
                         <strong>
                           {service.name}
                           {service.active ? "" : " · Deactivated"}
                         </strong>
                       </p>
-                      {service.enrolled ? (
-                        <>
-                          <label>
-                            Therapist
-                            <select
-                              name="pairing"
-                              defaultValue={chosen ? `${service.id}|${chosen.userId}` : ""}
-                            >
-                              <option value="">Choose a therapist</option>
-                              {service.therapists.map((person) => (
-                                <option key={person.id} value={`${service.id}|${person.id}`}>
-                                  {person.name}
-                                  {person.active ? "" : " · Deactivated"}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                          {service.therapists.length === 0 ? (
-                            <span className="hint">No therapist in {branchName} is qualified for this service yet.</span>
-                          ) : null}
-                        </>
-                      ) : (
-                        <span className="hint">Not enrolled at intake</span>
-                      )}
+                      <select
+                        name="pairing"
+                        aria-label={`Therapist for ${service.name}`}
+                        defaultValue={chosen ? `${service.id}|${chosen.userId}` : ""}
+                      >
+                        <option value="">Choose a therapist</option>
+                        {service.therapists.map((person) => (
+                          <option key={person.id} value={`${service.id}|${person.id}`}>
+                            {person.name}
+                            {person.active ? "" : " · Deactivated"}
+                          </option>
+                        ))}
+                      </select>
+                      {service.therapists.length === 0 ? (
+                        <span className="hint">No therapist in {branchName} is qualified for this service yet.</span>
+                      ) : null}
                     </div>
                   );
                 })}
@@ -203,8 +177,8 @@ export function SettingsForm({
 
       <div className="intake-footer">
         <p className="intake-summary" aria-live="polite">
-          {branchName} • Monthly tracking (MVP) • {mapped} of {enrolledCount} enrolled{" "}
-          {enrolledCount === 1 ? "service" : "services"} mapped
+          {branchName} • {mapped} of {services.length} enrolled{" "}
+          {services.length === 1 ? "service" : "services"} mapped
         </p>
         <div className="row-actions">
           <button className="button" type="submit" disabled={pending}>

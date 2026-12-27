@@ -60,27 +60,25 @@ export default async function ChildSettingsPage({ params, searchParams }: Settin
     pairings,
   });
 
-  // One therapist per service (decision D3). Offered: those qualified in the child's branch, plus anyone
-  // already paired with the service, so a current choice stays visible until it is changed.
-  const services: SettingsService[] = choices.therapies.map((therapy) => {
-    const enrolled = therapyIds.includes(therapy.id);
-    const paired = pairings.filter((pairing) => pairing.therapyId === therapy.id).map((pairing) => pairing.userId);
-    return {
-      id: therapy.id,
-      name: therapy.name,
-      active: therapy.active,
-      enrolled,
-      therapists: enrolled
-        ? choices.therapists
-            .filter(
-              (person) =>
-                paired.includes(person.id) ||
-                (person.active && person.branchId === child.branch.id && person.therapyIds.includes(therapy.id)),
-            )
-            .map((person) => ({ id: person.id, name: person.name, active: person.active }))
-        : [],
-    };
-  });
+  // One therapist per enrolled service (decision D3). Offered: those qualified in the child's branch, plus
+  // anyone already paired with the service, so a current choice stays visible until it is changed.
+  const services: SettingsService[] = choices.therapies
+    .filter((therapy) => therapyIds.includes(therapy.id))
+    .map((therapy) => {
+      const paired = pairings.filter((pairing) => pairing.therapyId === therapy.id).map((pairing) => pairing.userId);
+      return {
+        id: therapy.id,
+        name: therapy.name,
+        active: therapy.active,
+        therapists: choices.therapists
+          .filter(
+            (person) =>
+              paired.includes(person.id) ||
+              (person.active && person.branchId === child.branch.id && person.therapyIds.includes(therapy.id)),
+          )
+          .map((person) => ({ id: person.id, name: person.name, active: person.active })),
+      };
+    });
 
   const unpaired = unpairedUserIds(assignedIds, pairings);
   const initial: SettingsFormState = { error: "", specialistId: child.specialistId, pairings };
@@ -109,11 +107,7 @@ export default async function ChildSettingsPage({ params, searchParams }: Settin
         lockedSpecialist={user.role === "SPECIALIST" ? { id: child.specialistId, name: child.specialist.name } : undefined}
         branchName={child.branch.name}
         admittedOn={formatChildDate(dateValue(child.enrolledOn), timeZone)}
-        cadenceLabel={
-          child.trackingCadence === "MONTHLY"
-            ? "Monthly (MVP default): every therapy plan tracks progress monthly, in 10% steps from 0% to 100%."
-            : child.trackingCadence
-        }
+
         diagnoses={child.diagnoses.map((link) => ({ name: link.diagnosis.name, active: link.diagnosis.active }))}
         services={services}
         unassigned={child.assignments

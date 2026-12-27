@@ -1301,6 +1301,14 @@ details .form {
   font-weight: 600;
 }
 
+/* Settings values the mockup highlights on a light background: the lead specialist and the admission date. */
+.settings-highlight {
+  background: var(--color-slate-100);
+  border-color: var(--color-slate-300);
+  color: var(--color-slate-800);
+  font-weight: 650;
+}
+
 /* Services in two columns, as in the mockup: each tick box and name is one aligned tile. */
 .chip-grid .chip-row {
   display: grid;
@@ -1359,11 +1367,6 @@ details .form {
 .service-card.is-enrolled {
   border-color: var(--accent);
   background: var(--color-primary-50);
-}
-
-.service-card.is-not-enrolled {
-  background: var(--color-slate-50);
-  color: var(--color-slate-500);
 }
 
 .segmented {
