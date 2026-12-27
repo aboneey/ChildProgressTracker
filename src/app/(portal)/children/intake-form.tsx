@@ -140,11 +140,13 @@ export function IntakeForm({
               <div className="form-row">
                 <label>
                   Admission no.
-                  <input name="code" required maxLength={20} defaultValue={state.code} autoComplete="off" />
+                  <output className="readonly-value">
+                    {state.code || <span className="hint">Assigned when saved</span>}
+                  </output>
                 </label>
                 <label>
                   Date of admission
-                  <input name="enrolledOn" type="date" required max={today} defaultValue={state.enrolledOn} />
+                  <input name="enrolledOn" type="date" required defaultValue={state.enrolledOn} />
                 </label>
               </div>
               <label>

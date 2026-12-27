@@ -22,6 +22,12 @@ function draft(overrides: Partial<Parameters<typeof reviewChildDraft>[0]> = {}) 
   );
 }
 
+test("an admission can be dated in the future, up to the end of next year", () => {
+  assert.equal(draft({ enrolledOn: "2026-12-31" }).error, "");
+  assert.equal(draft({ enrolledOn: "2027-12-31" }).error, "");
+  assert.match(draft({ enrolledOn: "2028-01-01" }).error, /end of next year/);
+});
+
 test("a child must belong to a branch, and the branch is stored with the profile", () => {
   assert.equal(draft({ branchId: "" }).error, "Choose the branch the child belongs to.");
   assert.equal(draft({ branchId: "  shamshabad " }).value.branchId, "shamshabad");

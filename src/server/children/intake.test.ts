@@ -195,8 +195,13 @@ test("the specialist must be an active one, and the branch an active one unless 
   assert.equal(kept.error, "");
 });
 
-test("the database's own rules still apply: the admission date cannot be in the future", () => {
-  assert.match(reviewIntake(draft({ enrolledOn: "2027-01-04" }), "draft", today, catalogue).error, /cannot be in the future/);
+test("an admission date in the future is allowed up to the end of next year (decision D6)", () => {
+  assert.equal(reviewIntake(draft({ enrolledOn: "2027-01-04" }), "draft", today, catalogue).error, "");
+  assert.match(reviewIntake(draft({ enrolledOn: "2028-01-04" }), "draft", today, catalogue).error, /end of next year/);
+});
+
+test("an admission date before the date of birth is still refused", () => {
+  assert.match(reviewIntake(draft({ enrolledOn: "2021-01-01" }), "draft", today, catalogue).error, /before the date of birth/);
 });
 
 test("a UDID is stored in capitals without spaces, and a layout problem is a warning, never an error", () => {

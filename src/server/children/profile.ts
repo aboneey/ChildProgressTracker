@@ -83,6 +83,11 @@ export function ageLabel(dateOfBirth: string, today: string): string {
   return `${yearText}, ${monthText}`;
 }
 
+// An admission can be dated in the future, but not later than the end of next year (decision D6).
+export function latestAdmissionDate(today: string): string {
+  return `${Number(today.slice(0, 4)) + 1}-12-31`;
+}
+
 export function reviewChildDraft(
   draft: ChildDraft,
   today: string,
@@ -131,9 +136,10 @@ export function reviewChildDraft(
   if (enrolledOn < dateOfBirth) {
     return { error: "Enrollment date cannot be before the date of birth.", value };
   }
-  if (enrolledOn > today) {
-    return { error: "Enrollment date cannot be in the future.", value };
+  if (enrolledOn > latestAdmissionDate(today)) {
+    return { error: "Admission date cannot be later than the end of next year.", value };
   }
+
   if (!specialistId) {
     return { error: "Choose a child specialist.", value };
   }

@@ -14,18 +14,24 @@ const childPage = source("../../app/(portal)/children/[id]/page.tsx");
 const newPage = source("../../app/(portal)/children/new/page.tsx");
 const actions = source("./intake-actions.ts");
 
-test("every field the save action reads is posted by the proforma screen", () => {
+test("every field the save action reads is posted by the proforma screen, except the admission number, which is generated", () => {
   const read = [...actions.matchAll(/formData\.getAll\("(\w+)"\)|text\(formData, "(\w+)"\)|formData\.get\("(\w+)"\)/g)].map(
     (match) => match[1] ?? match[2] ?? match[3],
   );
   assert.ok(read.length >= 17, `expected the save action to read the whole proforma, found ${read.length}`);
-  for (const name of read) {
+  for (const name of read.filter((field) => field !== "code")) {
     assert.match(form, new RegExp(`name="${name}"`), `the screen does not post "${name}"`);
   }
 });
 
+test("the admission number is not typed on the form: it is generated or read from the record", () => {
+  assert.doesNotMatch(form, /name="code"/);
+  assert.match(actions, /draft\.code = row\?\.code \?\? "";/);
+  assert.match(actions, /draft\.code = await generatedAdmissionCode\(/);
+});
+
 test("the admission number and date of admission share one line, as in the mockup", () => {
-  assert.match(form, /className="form-row"[\s\S]*name="code"[\s\S]*name="enrolledOn"/);
+  assert.match(form, /className="form-row"[\s\S]*Admission no\.[\s\S]*name="enrolledOn"/);
 });
 
 test("the date of birth and the calculated age share one line, and the age cannot be typed into", () => {

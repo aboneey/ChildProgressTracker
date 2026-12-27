@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getAppTimezone } from "@/lib/env";
 import { requireRole } from "@/server/auth/guards";
+import { admissionYearPrefix, nextAdmissionCode } from "./admission-code";
 import { childScope, specialistForSave } from "./access";
 import { reviewIntake, type IntakeDraft, type IntakeMode } from "./intake";
 import { calendarDate } from "./profile";
@@ -13,8 +14,12 @@ import { writeIntake } from "./intake-write";
 // The student proforma's save: "Save Proforma Draft" and "Save & Configure Therapy Settings". Both save
 // every section; a draft needs only what the database requires, and a complete record needs the rest.
 // The page reads its values back from the form state, so a failed save keeps what was typed.
+// The admission number is generated when the child is first saved and never changes after that (D4).
 
 export type IntakeFormState = IntakeDraft & { error: string; warnings: string[] };
+
+const DATE_ONLY = /^(\d{4})-\d{2}-\d{2}$/;
+const MAX_ADMISSION_ATTEMPTS = 3;
 
 function text(formData: FormData, key: string): string {
   return String(formData.get(key) ?? "");
@@ -47,6 +52,17 @@ function failed(draft: IntakeDraft, error: string, warnings: string[] = []): Int
   return { ...draft, error, warnings };
 }
 
+// The next admission number for a new child. The year is the year of the date of admission, or this year
+// while that date is still missing or unreadable.
+async function generatedAdmissionCode(enrolledOn: string, today: string): Promise<string> {
+  const year = Number(DATE_ONLY.exec(enrolledOn)?.[1] ?? today.slice(0, 4));
+  const existing = await prisma.child.findMany({
+    where: { code: { startsWith: admissionYearPrefix(year) } },
+    select: { code: true },
+  });
+  return nextAdmissionCode(year, existing.map((child) => child.code));
+}
+
 export async function saveIntake(_prev: IntakeFormState, formData: FormData): Promise<IntakeFormState> {
   const user = await requireRole(["ADMIN", "SPECIALIST"]);
   const draft = draftFromForm(formData);
@@ -58,6 +74,7 @@ export async function saveIntake(_prev: IntakeFormState, formData: FormData): Pr
     ? await prisma.child.findFirst({
         where: { id, ...childScope(user.role, user.id) },
         select: {
+          code: true,
           specialistId: true,
           branchId: true,
           diagnoses: { select: { diagnosisId: true } },
@@ -69,6 +86,9 @@ export async function saveIntake(_prev: IntakeFormState, formData: FormData): Pr
     return failed(draft, "That child was not found.");
   }
   draft.specialistId = specialistForSave(user.role, user.id, row?.specialistId ?? null, draft.specialistId);
+  // The admission number is the one already on the record, or generated below for a new child.
+  draft.code = row?.code ?? "";
+  const fail = (error: string, warnings: string[] = []) => failed({ ...draft, code: row ? draft.code : "" }, error, warnings);
 
   const [branches, diagnoses, therapies, specialists] = await Promise.all([
     prisma.branch.findMany({ select: { id: true, name: true, active: true } }),
@@ -76,8 +96,7 @@ export async function saveIntake(_prev: IntakeFormState, formData: FormData): Pr
     prisma.therapy.findMany({ select: { id: true, name: true, active: true, isOther: true } }),
     prisma.user.findMany({ where: { role: "SPECIALIST", active: true }, select: { id: true } }),
   ]);
-
-  const review = reviewIntake(draft, mode, calendarDate(new Date(), getAppTimezone()), {
+  const catalogue = {
     branches,
     diagnoses,
     therapies,
@@ -87,25 +106,37 @@ export async function saveIntake(_prev: IntakeFormState, formData: FormData): Pr
       diagnosisIds: row?.diagnoses.map((link) => link.diagnosisId) ?? [],
       therapyIds: row?.therapies.map((enrolment) => enrolment.therapyId) ?? [],
     },
-  });
-  if (review.error) {
-    return failed(draft, review.error, review.warnings);
-  }
+  };
+  const today = calendarDate(new Date(), getAppTimezone());
 
-  let childId: string;
-  try {
-    const result = await prisma.$transaction((tx) =>
-      writeIntake(tx, { actorId: user.id, mode, childId: row ? id : null, value: review.value }),
-    );
-    if (result.error) {
-      return failed(draft, result.error, review.warnings);
+  let childId = "";
+  for (let attempt = 1; ; attempt += 1) {
+    if (!row) {
+      draft.code = await generatedAdmissionCode(draft.enrolledOn, today);
     }
-    childId = result.childId;
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return failed(draft, "A child with this ID or UDID already exists.", review.warnings);
+    const review = reviewIntake(draft, mode, today, catalogue);
+    if (review.error) {
+      return fail(review.error, review.warnings);
     }
-    throw error;
+    try {
+      const result = await prisma.$transaction((tx) =>
+        writeIntake(tx, { actorId: user.id, mode, childId: row ? id : null, value: review.value }),
+      );
+      if (result.error) {
+        return fail(result.error, review.warnings);
+      }
+      childId = result.childId;
+      break;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        // Another admission took the same number at the same moment: generate the next one and try again.
+        if (!row && attempt < MAX_ADMISSION_ATTEMPTS) {
+          continue;
+        }
+        return fail("A child with this ID or UDID already exists.", review.warnings);
+      }
+      throw error;
+    }
   }
 
   redirect(
