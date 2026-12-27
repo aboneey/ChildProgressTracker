@@ -17,6 +17,7 @@ export type ChildListItem = Prisma.ChildGetPayload<{ include: typeof listInclude
 const detailInclude = {
   specialist: { select: { id: true, name: true, active: true } },
   branch: { select: { id: true, name: true, active: true } },
+  diagnoses: { select: { diagnosisId: true } },
   assignments: {
     orderBy: { user: { name: "asc" } },
     select: {
@@ -37,6 +38,51 @@ const detailInclude = {
 } satisfies Prisma.ChildInclude;
 
 export type ChildDetail = Prisma.ChildGetPayload<{ include: typeof detailInclude }>;
+
+export type DiagnosisOption = { id: string; name: string; code: string | null; active: boolean; isOther: boolean };
+
+// The choices on the student proforma. An inactive branch, specialist, service or diagnosis is offered only
+// when the child already has it, so a saved record can still be shown and kept. The built-in "Others" service
+// is not offered: an other service is written in the text box instead.
+export async function intakeChoices(current?: {
+  specialistId: string;
+  branchId: string;
+  diagnosisIds: readonly string[];
+  therapyIds: readonly string[];
+}): Promise<{
+  specialists: PersonOption[];
+  branches: BranchChoice[];
+  diagnoses: DiagnosisOption[];
+  therapies: TherapyOption[];
+}> {
+  const diagnosisIds = [...(current?.diagnosisIds ?? [])];
+  const therapyIds = [...(current?.therapyIds ?? [])];
+  const [specialists, branches, diagnoses, therapies] = await Promise.all([
+    prisma.user.findMany({
+      where: {
+        OR: [{ role: "SPECIALIST", active: true }, ...(current?.specialistId ? [{ id: current.specialistId }] : [])],
+      },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, active: true },
+    }),
+    prisma.branch.findMany({
+      where: { OR: [{ active: true }, ...(current?.branchId ? [{ id: current.branchId }] : [])] },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      select: { id: true, name: true, active: true },
+    }),
+    prisma.diagnosis.findMany({
+      where: { OR: [{ active: true }, ...(diagnosisIds.length ? [{ id: { in: diagnosisIds } }] : [])] },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      select: { id: true, name: true, code: true, active: true, isOther: true },
+    }),
+    prisma.therapy.findMany({
+      where: { OR: [{ active: true, isOther: false }, ...(therapyIds.length ? [{ id: { in: therapyIds } }] : [])] },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      select: { id: true, name: true, active: true },
+    }),
+  ]);
+  return { specialists, branches, diagnoses, therapies };
+}
 
 export type PersonOption = {
   id: string;

@@ -61,6 +61,24 @@ test("every catalogue change writes its audit entry inside its transaction", () 
   }
 });
 
+const intakeActions = source("../children/intake-actions.ts");
+const intakeWrite = source("../children/intake-write.ts");
+
+test("the proforma save checks the role before it reads or writes anything", () => {
+  const body = actionBody(intakeActions, "saveIntake");
+  assert.match(body, /\{\s*const user = await requireRole\(\["ADMIN", "SPECIALIST"\]\);/);
+});
+
+test("the proforma save writes its child, diagnoses and services inside one transaction, with its audit entry", () => {
+  assert.match(intakeActions, /prisma\.\$transaction\(\(tx\) =>\s*writeIntake\(tx,/);
+  assert.equal(intakeWrite.split("await writeAudit(tx, {").length - 1, 1);
+  assert.doesNotMatch(intakeWrite, /\bprisma\./, "the writer must use the transaction it is given");
+  assert.doesNotMatch(
+    intakeActions,
+    /await prisma\.(child|childDiagnosis|childTherapyEnrollment)\.(create|createMany|update|updateMany|delete|deleteMany)\(/,
+  );
+});
+
 test("no catalogue table is written outside a transaction", () => {
   for (const [name, text] of Object.entries(catalogues)) {
     assert.doesNotMatch(

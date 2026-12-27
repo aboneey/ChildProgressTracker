@@ -11,16 +11,12 @@ export type DiagnosisRow = {
   childCount: number;
 };
 
-type Reader = Pick<Prisma.TransactionClient, "diagnosis">;
+type Reader = Pick<Prisma.TransactionClient, "childDiagnosis">;
 
-// How many children carry this diagnosis. Children are not linked to diagnoses yet
-// (task F4), so this is zero. When the link is added, count here and nowhere else:
+// How many children carry this diagnosis. This is the only place the diagnosis screens count children:
 // the list, the delete rule and the usage label all read from this function.
-export async function countChildrenUsingDiagnosis(
-  _client: Reader,
-  _diagnosisId: string,
-): Promise<number> {
-  return 0;
+export async function countChildrenUsingDiagnosis(client: Reader, diagnosisId: string): Promise<number> {
+  return client.childDiagnosis.count({ where: { diagnosisId } });
 }
 
 export async function listDiagnoses(): Promise<DiagnosisRow[]> {

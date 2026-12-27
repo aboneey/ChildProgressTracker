@@ -4,12 +4,17 @@ import { requireUser } from "@/server/auth/guards";
 import type { ChildFormState } from "@/server/children/actions";
 import { getAppTimezone } from "@/lib/env";
 import { ageLabel, calendarDate, formatChildDate } from "@/server/children/profile";
-import { assignmentChoices, visibleChild } from "@/server/children/query";
+import { assignmentChoices, intakeChoices, visibleChild } from "@/server/children/query";
 import { canManageChildren } from "@/server/children/access";
+import { decryptField } from "@/server/children/field-crypto";
+import type { IntakeFormState } from "@/server/children/intake-actions";
 import { ChildForm } from "../child-form";
+import { IntakeForm } from "../intake-form";
 import { ChildWorkspaceHeader } from "@/components/shell/workspace-header";
 
 export const dynamic = "force-dynamic";
+
+const NOTICES = ["Child saved.", "Child enrolled.", "Proforma draft saved.", "Proforma complete."];
 
 type ChildPageProps = {
   params: Promise<{ id: string }>;
@@ -31,8 +36,7 @@ export default async function ChildPage({ params, searchParams }: ChildPageProps
   const user = await requireUser();
   const { id } = await params;
   const query = await searchParams;
-  const notice =
-    query.notice === "Child saved." || query.notice === "Child enrolled." ? query.notice : "";
+  const notice = NOTICES.includes(query.notice ?? "") ? (query.notice ?? "") : "";
   const child = await visibleChild(user, id);
   if (!child) {
     notFound();
@@ -64,6 +68,38 @@ export default async function ChildPage({ params, searchParams }: ChildPageProps
     therapyIds,
     pairings,
   };
+  const intake = canManageChildren(user.role)
+    ? await intakeChoices({
+        specialistId: child.specialistId,
+        branchId: child.branch.id,
+        diagnosisIds: child.diagnoses.map((link) => link.diagnosisId),
+        therapyIds,
+      })
+    : null;
+  // Sensitive values are decrypted only for people who may manage the child, and only for this form.
+  const proformaInitial: IntakeFormState | null = intake
+    ? {
+        error: "",
+        warnings: [],
+        code: child.code,
+        name: child.name,
+        dateOfBirth: born,
+        enrolledOn: enrolled,
+        status: child.status,
+        retained: child.retained,
+        specialistId: child.specialistId,
+        branchId: child.branch.id,
+        fatherName: child.fatherName ?? "",
+        motherName: child.motherName ?? "",
+        contactNumber: decryptField(child.contactNumber) ?? "",
+        address: decryptField(child.address) ?? "",
+        udidNumber: decryptField(child.udidNumber) ?? "",
+        diagnosisIds: child.diagnoses.map((link) => link.diagnosisId),
+        otherDiagnosisText: child.otherDiagnosisText ?? "",
+        therapyIds,
+        otherServiceText: child.otherServiceText ?? "",
+      }
+    : null;
   const choices = canManageChildren(user.role) ? await assignmentChoices({
     specialistId: child.specialistId,
     branchId: child.branch.id,
@@ -152,6 +188,21 @@ export default async function ChildPage({ params, searchParams }: ChildPageProps
           </dd>
         </div>
       </dl>
+      {intake && proformaInitial ? (
+        <section id="proforma" className="stack">
+          <h2>Student proforma</h2>
+          <IntakeForm
+            childId={child.id}
+            initial={proformaInitial}
+            today={today}
+            specialists={intake.specialists}
+            lockedSpecialist={user.role === "SPECIALIST" ? { id: user.id, name: user.name } : undefined}
+            branches={intake.branches}
+            diagnoses={intake.diagnoses}
+            therapies={intake.therapies}
+          />
+        </section>
+      ) : null}
       {choices ? (
         <div id="settings">
         <ChildForm

@@ -1,0 +1,258 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { ChipGroup } from "@/components/shell/chip-group";
+import type { BranchChoice } from "@/server/children/branch";
+import type { DiagnosisOption, PersonOption, TherapyOption } from "@/server/children/query";
+import { saveIntake, type IntakeFormState } from "@/server/children/intake-actions";
+import { ageLabel } from "@/server/children/profile";
+
+// The student proforma: sections A to D, with two save buttons. "Save Proforma Draft" needs only what the
+// database requires. "Save & Configure Therapy Settings" checks the whole record.
+export function IntakeForm({
+  initial,
+  today,
+  childId,
+  specialists,
+  lockedSpecialist,
+  branches,
+  diagnoses,
+  therapies,
+}: {
+  initial: IntakeFormState;
+  /** Today's date in the app's time zone, as YYYY-MM-DD. Used for the date limits and the age. */
+  today: string;
+  childId?: string;
+  specialists: PersonOption[];
+  /** Set when a specialist is admitting or working with the child: the specialist is fixed to this person. */
+  lockedSpecialist?: { id: string; name: string };
+  branches: BranchChoice[];
+  diagnoses: DiagnosisOption[];
+  therapies: TherapyOption[];
+}) {
+  const [state, action, pending] = useActionState(saveIntake, initial);
+  const [status, setStatus] = useState(state.status === "INACTIVE" ? "INACTIVE" : "ACTIVE");
+  const [dateOfBirth, setDateOfBirth] = useState(state.dateOfBirth);
+  const age = ageLabel(dateOfBirth, today);
+
+  // A failed save redraws the form with the values that were typed, so the fields are reset from the state.
+  const formKey = [
+    state.error,
+    state.code,
+    state.name,
+    state.dateOfBirth,
+    state.enrolledOn,
+    state.status,
+    String(state.retained),
+    state.specialistId,
+    state.branchId,
+    state.fatherName,
+    state.motherName,
+    state.contactNumber,
+    state.address,
+    state.udidNumber,
+    state.diagnosisIds.join(","),
+    state.otherDiagnosisText,
+    state.therapyIds.join(","),
+    state.otherServiceText,
+    state.warnings.join("|"),
+  ].join("|");
+
+  return (
+    <form action={action} className="intake-form" key={formKey}>
+      {childId ? <input type="hidden" name="id" value={childId} /> : null}
+      {state.error ? (
+        <p className="error" role="alert">
+          {state.error}
+        </p>
+      ) : null}
+      {state.warnings.map((warning) => (
+        <p key={warning} className="notice" role="status">
+          {warning}
+        </p>
+      ))}
+
+      <div className="intake-columns">
+        <div className="intake-column">
+          <details className="intake-section" open>
+            <summary>A. Administrative and branch</summary>
+            <div className="form">
+              <label>
+                Admission no.
+                <input name="code" required maxLength={20} defaultValue={state.code} autoComplete="off" />
+              </label>
+              <label>
+                Date of admission
+                <input name="enrolledOn" type="date" required max={today} defaultValue={state.enrolledOn} />
+              </label>
+              <label>
+                Centre branch
+                <select name="branchId" required defaultValue={state.branchId}>
+                  <option value="">Choose a branch</option>
+                  {branches.map((branch) => (
+                    <option key={branch.id} value={branch.id}>
+                      {branch.name}
+                      {branch.active ? "" : " · Deactivated"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {lockedSpecialist ? (
+                <>
+                  <p className="hint">Lead child specialist: {lockedSpecialist.name}</p>
+                  <input type="hidden" name="specialistId" value={lockedSpecialist.id} />
+                </>
+              ) : (
+                <label>
+                  Lead child specialist
+                  <select name="specialistId" required defaultValue={state.specialistId}>
+                    <option value="">Choose a specialist</option>
+                    {specialists.map((person) => (
+                      <option key={person.id} value={person.id}>
+                        {person.name}
+                        {person.active ? "" : " · Deactivated"}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <fieldset className="segmented">
+                <legend>Enrolment status</legend>
+                <label>
+                  <input
+                    type="radio"
+                    name="status"
+                    value="ACTIVE"
+                    checked={status === "ACTIVE"}
+                    onChange={() => setStatus("ACTIVE")}
+                  />
+                  Active
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="status"
+                    value="INACTIVE"
+                    checked={status === "INACTIVE"}
+                    onChange={() => setStatus("INACTIVE")}
+                  />
+                  Inactive
+                </label>
+              </fieldset>
+              {status === "INACTIVE" ? (
+                <label className="check">
+                  <input type="checkbox" name="retained" value="true" defaultChecked={state.retained} />
+                  <span>Keep on file (untick to mark for later removal)</span>
+                </label>
+              ) : (
+                <input type="hidden" name="retained" value="true" />
+              )}
+            </div>
+          </details>
+
+          <details className="intake-section" open>
+            <summary>B. Child and parent information</summary>
+            <div className="form">
+              <label>
+                Student full name
+                <input name="name" required maxLength={80} defaultValue={state.name} autoComplete="off" />
+              </label>
+              <label>
+                Date of birth
+                <input
+                  name="dateOfBirth"
+                  type="date"
+                  required
+                  max={today}
+                  defaultValue={state.dateOfBirth}
+                  onChange={(event) => setDateOfBirth(event.target.value)}
+                />
+              </label>
+              <p className="hint" aria-live="polite">
+                Age: {age || "not yet known"}
+              </p>
+              <label>
+                Father&apos;s name
+                <input name="fatherName" maxLength={80} defaultValue={state.fatherName} autoComplete="off" />
+              </label>
+              <label>
+                Mother&apos;s name
+                <input name="motherName" maxLength={80} defaultValue={state.motherName} autoComplete="off" />
+              </label>
+              <label>
+                Contact number <span className="hint">(parent or guardian, 10 digits)</span>
+                <input
+                  name="contactNumber"
+                  type="tel"
+                  inputMode="tel"
+                  maxLength={16}
+                  defaultValue={state.contactNumber}
+                  autoComplete="off"
+                />
+              </label>
+              <label>
+                UDID number <span className="hint">(as printed on the disability card)</span>
+                <input name="udidNumber" maxLength={40} defaultValue={state.udidNumber} autoComplete="off" />
+              </label>
+              <label>
+                Residential address
+                <textarea name="address" rows={3} maxLength={500} defaultValue={state.address} />
+              </label>
+            </div>
+          </details>
+        </div>
+
+        <div className="intake-column">
+          <details className="intake-section" open>
+            <summary>C. Medical diagnosis</summary>
+            <div className="form">
+              <ChipGroup
+                legend="Diagnoses (tick all that apply)"
+                name="diagnosis"
+                options={diagnoses.map((diagnosis) => ({
+                  value: diagnosis.id,
+                  label: diagnosis.active ? diagnosis.name : `${diagnosis.name} · Deactivated`,
+                }))}
+                defaultValues={state.diagnosisIds}
+              />
+              <label>
+                Others / specify <span className="hint">(needed when Others is ticked)</span>
+                <textarea name="otherDiagnosisText" rows={2} maxLength={300} defaultValue={state.otherDiagnosisText} />
+              </label>
+            </div>
+          </details>
+
+          <details className="intake-section" open>
+            <summary>D. Enrolled services</summary>
+            <div className="form">
+              <ChipGroup
+                legend="Services the child is enrolled for"
+                name="enrolledTherapy"
+                options={therapies.map((therapy) => ({
+                  value: therapy.id,
+                  label: therapy.active ? therapy.name : `${therapy.name} · Deactivated`,
+                }))}
+                defaultValues={state.therapyIds}
+              />
+              <label>
+                Others (specify service)
+                <input name="otherServiceText" maxLength={300} defaultValue={state.otherServiceText} autoComplete="off" />
+              </label>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <div className="intake-footer">
+        <div className="row-actions">
+          <button className="button secondary" type="submit" name="mode" value="draft" disabled={pending}>
+            {pending ? "Saving…" : "Save Proforma Draft"}
+          </button>
+          <button className="button" type="submit" name="mode" value="complete" disabled={pending}>
+            {pending ? "Saving…" : "Save & Configure Therapy Settings →"}
+          </button>
+        </div>
+      </div>
+    </form>
+  );
+}
