@@ -12,6 +12,8 @@ export type TherapyRow = {
   isOther: boolean;
   sortOrder: number;
   childCount: number;
+  /** The therapists qualified to deliver this therapy. */
+  qualifiedIds: string[];
 };
 
 type Reader = Pick<Prisma.TransactionClient, "childTherapyEnrollment">;
@@ -44,12 +46,24 @@ export async function listTherapies(): Promise<TherapyRow[]> {
       active: true,
       isOther: true,
       sortOrder: true,
+      therapists: { select: { userId: true } },
     },
   });
   return Promise.all(
-    rows.map(async (row) => ({
+    rows.map(async ({ therapists, ...row }) => ({
       ...row,
       childCount: await countChildrenUsingTherapy(prisma, row.id),
+      qualifiedIds: therapists.map((link) => link.userId),
     })),
   );
+}
+
+// Every therapist account, for choosing who is qualified for a therapy. Deactivated ones are included, so that
+// their current qualifications show and can be removed.
+export async function listTherapists(): Promise<{ id: string; name: string; active: boolean }[]> {
+  return prisma.user.findMany({
+    where: { role: "STAFF" },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, active: true },
+  });
 }

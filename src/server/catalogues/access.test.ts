@@ -22,7 +22,7 @@ const lists = [
     name: "therapies",
     page: "../../app/(portal)/admin/therapies/page.tsx",
     actions: "../therapies/actions.ts",
-    listCall: "await listTherapies()",
+    listCall: "listTherapies()",
   },
 ];
 

@@ -17,7 +17,7 @@ import {
   setTherapyActive,
   updateTherapy,
 } from "@/server/therapies/actions";
-import { listTherapies } from "@/server/therapies/query";
+import { listTherapies, listTherapists } from "@/server/therapies/query";
 import { THERAPY_TYPES, therapyTypeLabel } from "@/server/therapies/rules";
 
 export const dynamic = "force-dynamic";
@@ -29,12 +29,16 @@ function TherapyFields({
   shortName = "",
   kind = "THERAPY",
   takesGoals = true,
+  therapists,
+  qualifiedIds = [],
 }: {
   name?: string;
   code?: string;
   shortName?: string;
   kind?: string;
   takesGoals?: boolean;
+  therapists: { id: string; name: string; active: boolean }[];
+  qualifiedIds?: string[];
 }) {
   return (
     <>
@@ -64,6 +68,31 @@ function TherapyFields({
         <input type="checkbox" name="takesGoals" defaultChecked={takesGoals} />
         <span>Takes monthly goals and sessions</span>
       </label>
+      <fieldset className="checks">
+        <legend>Therapists qualified for this therapy</legend>
+        {therapists.length === 0 ? (
+          <p className="hint">Add therapist accounts on the Users screen first.</p>
+        ) : (
+          therapists.map((person) => {
+            const qualified = qualifiedIds.includes(person.id);
+            return (
+              <label key={person.id}>
+                <input
+                  type="checkbox"
+                  name="therapist"
+                  value={person.id}
+                  defaultChecked={qualified}
+                  disabled={!person.active && !qualified}
+                />
+                <span>
+                  {person.name}
+                  {person.active ? "" : " · Deactivated"}
+                </span>
+              </label>
+            );
+          })
+        )}
+      </fieldset>
     </>
   );
 }
@@ -75,7 +104,7 @@ export default async function TherapiesPage({
 }) {
   await requireRole(["ADMIN"]);
   const query = await searchParams;
-  const therapies = await listTherapies();
+  const [therapies, therapists] = await Promise.all([listTherapies(), listTherapists()]);
 
   const rows: ManageRow[] = therapies.map((therapy) => {
     const state = catalogueRowState({
@@ -134,6 +163,8 @@ export default async function TherapiesPage({
                 shortName={therapy.shortName ?? ""}
                 kind={therapy.kind}
                 takesGoals={therapy.takesGoals}
+                therapists={therapists}
+                qualifiedIds={therapy.qualifiedIds}
               />
               <button className="button" type="submit">
                 Save
@@ -178,7 +209,7 @@ export default async function TherapiesPage({
         action={
           <DialogButton label="Add new" title="Add a therapy" tone="primary">
             <form action={createTherapy} className="form">
-              <TherapyFields />
+              <TherapyFields therapists={therapists} />
               <button className="button" type="submit">
                 Add therapy
               </button>

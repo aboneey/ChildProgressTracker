@@ -18,6 +18,8 @@ import {
 } from "@/server/catalogues/rules";
 import { therapistDeleteReason } from "./assignment";
 import { reviewShortName, reviewType } from "./rules";
+import { reviewQualifications, type TherapistChoice } from "./qualifications";
+import type { Prisma } from "@prisma/client";
 import { countChildrenUsingTherapy } from "./query";
 
 // Every action checks the role itself. A server action is a separate endpoint and can be
@@ -31,8 +33,42 @@ const NOUN = "therapy";
 const DUPLICATE = "A therapy with this name or short form already exists.";
 const NOT_FOUND = "That therapy was not found. It may have been deleted.";
 
+// The therapist accounts that may be qualified for a therapy, with whether each is qualified now. A new therapy
+// has none yet, so pass null.
+async function qualificationChoices(tx: Prisma.TransactionClient, therapyId: string | null) {
+  const current = therapyId ? await tx.therapistTherapy.findMany({ where: { therapyId }, select: { userId: true } }) : [];
+  const currentIds = current.map((link) => link.userId);
+  const people = await tx.user.findMany({
+    where: { role: "STAFF" },
+    select: { id: true, name: true, active: true },
+  });
+  return people.map(
+    (person): TherapistChoice => ({
+      id: person.id,
+      name: person.name,
+      active: person.active,
+      qualified: currentIds.includes(person.id),
+    }),
+  );
+}
+
+// Makes exactly the chosen therapists qualified: removes the others, and adds the new ones.
+async function setQualifications(
+  tx: Prisma.TransactionClient,
+  therapyId: string,
+  chosenIds: readonly string[],
+  currentIds: readonly string[],
+): Promise<void> {
+  await tx.therapistTherapy.deleteMany({ where: { therapyId, userId: { notIn: [...chosenIds] } } });
+  const added = chosenIds.filter((id) => !currentIds.includes(id));
+  if (added.length > 0) {
+    await tx.therapistTherapy.createMany({ data: added.map((userId) => ({ userId, therapyId })) });
+  }
+}
+
 export async function createTherapy(formData: FormData): Promise<void> {
   const actor = await requireRole(["ADMIN"]);
+  const rawTherapists = formData.getAll("therapist").map(String);
   const rawName = formText(formData, "name");
   const rawCode = formText(formData, "code");
   const rawShortName = formText(formData, "shortName");
@@ -62,6 +98,11 @@ export async function createTherapy(formData: FormData): Promise<void> {
         if (kind.error || kind.kind === null) {
           return { error: kind.error };
         }
+        const people = await qualificationChoices(tx, null);
+        const qualified = reviewQualifications(rawTherapists, people);
+        if (qualified.error) {
+          return { error: qualified.error };
+        }
         const last = await tx.therapy.aggregate({ _max: { sortOrder: true } });
         const created = await tx.therapy.create({
           data: {
@@ -73,6 +114,7 @@ export async function createTherapy(formData: FormData): Promise<void> {
             sortOrder: (last._max.sortOrder ?? 0) + 10,
           },
         });
+        await setQualifications(tx, created.id, qualified.ids, []);
         await writeAudit(tx, {
           actorId: actor.id,
           action: "therapy.create",
@@ -85,6 +127,7 @@ export async function createTherapy(formData: FormData): Promise<void> {
             kind: kind.kind,
             takesGoals,
             active: true,
+            qualifiedTherapists: [...qualified.ids].sort().join(","),
           },
         });
         return { notice: `Added ${name.name}.` };
@@ -95,6 +138,7 @@ export async function createTherapy(formData: FormData): Promise<void> {
 
 export async function updateTherapy(formData: FormData): Promise<void> {
   const actor = await requireRole(["ADMIN"]);
+  const rawTherapists = formData.getAll("therapist").map(String);
   const id = formText(formData, "id");
   const rawName = formText(formData, "name");
   const rawCode = formText(formData, "code");
@@ -132,6 +176,12 @@ export async function updateTherapy(formData: FormData): Promise<void> {
         if (kind.error || kind.kind === null) {
           return { error: kind.error };
         }
+        const people = await qualificationChoices(tx, id);
+        const qualified = reviewQualifications(rawTherapists, people);
+        if (qualified.error) {
+          return { error: qualified.error };
+        }
+        const currentIds = people.filter((person) => person.qualified).map((person) => person.id);
         await tx.therapy.update({
           where: { id },
           data: {
@@ -142,6 +192,7 @@ export async function updateTherapy(formData: FormData): Promise<void> {
             takesGoals,
           },
         });
+        await setQualifications(tx, id, qualified.ids, currentIds);
         await writeAudit(tx, {
           actorId: actor.id,
           action: "therapy.update",
@@ -153,6 +204,7 @@ export async function updateTherapy(formData: FormData): Promise<void> {
             shortName: target.shortName,
             kind: target.kind,
             takesGoals: target.takesGoals,
+            qualifiedTherapists: [...currentIds].sort().join(","),
           },
           after: {
             name: name.name,
@@ -160,6 +212,7 @@ export async function updateTherapy(formData: FormData): Promise<void> {
             shortName: shortName.shortName,
             kind: kind.kind,
             takesGoals,
+            qualifiedTherapists: [...qualified.ids].sort().join(","),
           },
         });
         return { notice: `Saved ${name.name}.` };

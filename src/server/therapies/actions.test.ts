@@ -12,15 +12,44 @@ import {
 } from "@/test-support/catalogue-fakes.ts";
 
 // Therapist qualifications. The therapy actions only read them, to refuse a delete.
+const staff = [
+  { id: "asha", name: "Asha Rao", active: true },
+  { id: "iyer", name: "S. Iyer", active: true },
+  { id: "left", name: "Left Staff", active: false },
+];
+
 const people = {
   links: [] as { userId: string; therapyId: string }[],
+  users: staff.map((person) => ({ ...person })),
 };
 
+// The therapist accounts and their qualifications, as the actions read them. The fake returns every account; the
+// actions apply the rules themselves.
 const extra = {
+  user: {
+    async findMany() {
+      fake.reads += 1;
+      return people.users.map((person) => ({ ...person }));
+    },
+  },
   therapistTherapy: {
     async count({ where }: { where: { therapyId: string } }) {
       fake.reads += 1;
       return people.links.filter((link) => link.therapyId === where.therapyId).length;
+    },
+    async findMany({ where }: { where: { therapyId: string } }) {
+      fake.reads += 1;
+      return people.links.filter((link) => link.therapyId === where.therapyId).map((link) => ({ userId: link.userId }));
+    },
+    async deleteMany({ where }: { where: { therapyId: string; userId: { notIn: string[] } } }) {
+      fake.writes += 1;
+      people.links = people.links.filter(
+        (link) => !(link.therapyId === where.therapyId && !where.userId.notIn.includes(link.userId)),
+      );
+    },
+    async createMany({ data }: { data: { userId: string; therapyId: string }[] }) {
+      fake.writes += 1;
+      people.links.push(...data.map((row) => ({ userId: row.userId, therapyId: row.therapyId })));
     },
   },
 };
@@ -43,6 +72,18 @@ const seed: Row[] = [
 function fresh(role: Role | null = "ADMIN") {
   resetFake(seed, role);
   people.links = [];
+  people.users = staff.map((person) => ({ ...person }));
+}
+
+// A form with several values for one field, as the therapist check boxes send them.
+function formWith(fields: Record<string, string>, multi: Record<string, string[]>): FormData {
+  const data = formOf(fields);
+  for (const [key, values] of Object.entries(multi)) {
+    for (const value of values) {
+      data.append(key, value);
+    }
+  }
+  return data;
 }
 
 
@@ -75,6 +116,59 @@ for (const [name, call] of everyAction) {
     });
   }
 }
+
+// ---- qualified therapists ----
+
+test("therapists chosen when a therapy is added are qualified for it, and the choice is audited", async () => {
+  fresh();
+  const to = await destinationOf(() =>
+    actions.createTherapy(
+      formWith({ name: "Music therapy", kind: "THERAPY", takesGoals: "on" }, { therapist: ["asha", "iyer"] }),
+    ),
+  );
+  assert.deepEqual(messageOf(to), { kind: "notice", text: "Added Music therapy." });
+  const added = fake.rows.find((row) => row.name === "Music therapy");
+  assert.deepEqual(
+    people.links.filter((link) => link.therapyId === added?.id).map((link) => link.userId).sort(),
+    ["asha", "iyer"],
+  );
+  assert.equal((fake.audit[0].after as { qualifiedTherapists: string }).qualifiedTherapists, "asha,iyer");
+});
+
+test("editing a therapy makes exactly the chosen therapists qualified: an unticked one is removed", async () => {
+  fresh();
+  people.links = [{ userId: "asha", therapyId: "pt" }];
+  const to = await destinationOf(() =>
+    actions.updateTherapy(
+      formWith({ id: "pt", name: "Physiotherapy", code: "PT", kind: "THERAPY", takesGoals: "on" }, { therapist: ["iyer"] }),
+    ),
+  );
+  assert.equal(messageOf(to).kind, "notice");
+  assert.deepEqual(people.links.filter((link) => link.therapyId === "pt").map((link) => link.userId), ["iyer"]);
+  const entry = fake.audit.find((row) => row.action === "therapy.update");
+  assert.equal((entry?.before as { qualifiedTherapists: string }).qualifiedTherapists, "asha");
+  assert.equal((entry?.after as { qualifiedTherapists: string }).qualifiedTherapists, "iyer");
+});
+
+test("a deactivated therapist cannot be newly qualified, and nothing is written when that is refused", async () => {
+  fresh();
+  const writes = fake.writes;
+  const to = await destinationOf(() =>
+    actions.updateTherapy(formWith({ id: "pt", name: "Physiotherapy", kind: "THERAPY" }, { therapist: ["left"] })),
+  );
+  assert.match(messageOf(to).text, /deactivated, so cannot be newly qualified/);
+  assert.equal(people.links.length, 0);
+  assert.equal(fake.writes, writes);
+});
+
+test("a deactivated therapist who is already qualified stays qualified until unticked", async () => {
+  fresh();
+  people.links = [{ userId: "left", therapyId: "pt" }];
+  await destinationOf(() =>
+    actions.updateTherapy(formWith({ id: "pt", name: "Physiotherapy", kind: "THERAPY", takesGoals: "on" }, { therapist: ["left"] })),
+  );
+  assert.deepEqual(people.links.filter((link) => link.therapyId === "pt").map((link) => link.userId), ["left"]);
+});
 
 // ---- audit ----
 
@@ -336,14 +430,11 @@ test("a therapy with no qualified therapists can be deleted", async () => {
   assert.equal(fake.rows.some((row) => row.id === "pt"), false);
 });
 
-test("saving a therapy ignores any therapist fields posted with it, so qualifications are left alone", async () => {
+test("saving a therapy with no therapist ticked clears its qualifications, because the form always sends the chosen set", async () => {
   fresh();
   people.links = [{ userId: "asha", therapyId: "pt" }];
-  const data = formOf({ id: "pt", name: "Physiotherapy", kind: "THERAPY" });
-  data.append("therapistId", "meera");
-  data.append("therapistId", "asha");
-  await destinationOf(() => actions.updateTherapy(data));
-  assert.deepEqual(people.links, [{ userId: "asha", therapyId: "pt" }]);
+  await destinationOf(() => actions.updateTherapy(formOf({ id: "pt", name: "Physiotherapy", kind: "THERAPY" })));
+  assert.deepEqual(people.links, []);
 });
 
 test("creating a therapy ignores any therapist fields posted with it", async () => {
