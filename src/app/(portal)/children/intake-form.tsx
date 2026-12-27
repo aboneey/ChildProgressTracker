@@ -1,11 +1,23 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { ChipGroup } from "@/components/shell/chip-group";
 import type { BranchChoice } from "@/server/children/branch";
 import type { DiagnosisOption, PersonOption, TherapyOption } from "@/server/children/query";
 import { saveIntake, type IntakeFormState } from "@/server/children/intake-actions";
+import { intakeSummary } from "@/server/children/intake-summary";
 import { ageLabel } from "@/server/children/profile";
+
+// The summary line reads the form's current values, so it changes as the person types or ticks a box.
+function summaryOf(form: FormData, branchNames: ReadonlyMap<string, string>): string[] {
+  return intakeSummary({
+    branchName: branchNames.get(String(form.get("branchId") ?? "")) ?? null,
+    diagnosisCount: form.getAll("diagnosis").length,
+    serviceCount: form.getAll("enrolledTherapy").length,
+    udidNumber: String(form.get("udidNumber") ?? ""),
+    dateOfBirth: String(form.get("dateOfBirth") ?? ""),
+  });
+}
 
 // The student proforma: sections A to D, with two save buttons. "Save Proforma Draft" needs only what the
 // database requires. "Save & Configure Therapy Settings" checks the whole record.
@@ -34,6 +46,17 @@ export function IntakeForm({
   const [status, setStatus] = useState(state.status === "INACTIVE" ? "INACTIVE" : "ACTIVE");
   const [dateOfBirth, setDateOfBirth] = useState(state.dateOfBirth);
   const age = ageLabel(dateOfBirth, today);
+  const formRef = useRef<HTMLFormElement>(null);
+  const branchNames = useMemo(() => new Map(branches.map((branch) => [branch.id, branch.name])), [branches]);
+  const [summary, setSummary] = useState(() =>
+    intakeSummary({
+      branchName: branchNames.get(state.branchId) ?? null,
+      diagnosisCount: state.diagnosisIds.length,
+      serviceCount: state.therapyIds.length,
+      udidNumber: state.udidNumber,
+      dateOfBirth: state.dateOfBirth,
+    }),
+  );
 
   // A failed save redraws the form with the values that were typed, so the fields are reset from the state.
   const formKey = [
@@ -58,8 +81,21 @@ export function IntakeForm({
     state.warnings.join("|"),
   ].join("|");
 
+  // After a failed save the form is redrawn with the saved values, so the summary is read again from it.
+  useEffect(() => {
+    if (formRef.current) {
+      setSummary(summaryOf(new FormData(formRef.current), branchNames));
+    }
+  }, [formKey, branchNames]);
+
   return (
-    <form action={action} className="intake-form" key={formKey}>
+    <form
+      action={action}
+      className="intake-form"
+      key={formKey}
+      ref={formRef}
+      onChange={(event) => setSummary(summaryOf(new FormData(event.currentTarget), branchNames))}
+    >
       {childId ? <input type="hidden" name="id" value={childId} /> : null}
       {state.error ? (
         <p className="error" role="alert">
@@ -244,6 +280,9 @@ export function IntakeForm({
       </div>
 
       <div className="intake-footer">
+        <p className="intake-summary" aria-live="polite">
+          {summary.join(" • ")}
+        </p>
         <div className="row-actions">
           <button className="button secondary" type="submit" name="mode" value="draft" disabled={pending}>
             {pending ? "Saving…" : "Save Proforma Draft"}

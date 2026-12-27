@@ -42,6 +42,13 @@ test("a new admission uses the proforma screen, not the old combined form", () =
   assert.doesNotMatch(newPage, /ChildForm/);
 });
 
+test("the summary line is read from the form's values and never says a UDID is verified", () => {
+  assert.match(form, /intakeSummary\(\{/);
+  assert.match(form, /onChange=\{\(event\) => setSummary\(summaryOf\(new FormData\(event\.currentTarget\)/);
+  assert.match(form, /className="intake-summary"/);
+  assert.doesNotMatch(form, /verified/i);
+});
+
 test("the sensitive values are not shown in the child's facts panel", () => {
   const facts = childPage.slice(childPage.indexOf("<dl className=\"facts panel\">"), childPage.indexOf("</dl>"));
   assert.doesNotMatch(facts, /udid|contact|address/i);

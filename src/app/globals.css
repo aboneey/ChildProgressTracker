@@ -1262,6 +1262,12 @@ details .form {
   flex-wrap: wrap;
 }
 
+.intake-summary {
+  margin: 0;
+  color: var(--color-slate-700);
+  font-weight: 600;
+}
+
 .segmented {
   display: flex;
   flex-wrap: wrap;
