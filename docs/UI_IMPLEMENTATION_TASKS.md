@@ -308,7 +308,11 @@ Sizes are for one developer: **S** ≤ 0.5 day, **M** 1–2 days, **L** 3+ days.
 
 ### U-E Profile & Therapy Settings
 
-**Status: U21 and U22 built.** Verified by 503 automated tests, a production build, 12 checks against Postgres (access follows the therapists, a removed therapist loses access, the lead specialist changes, one audit entry per save, a failed save changes nothing), and a rendered check of the desktop layout.
+**Status: U21, U22 and U23 built.** U23 is verified by 528 automated tests, a production build, and 10 database checks (the plan for the admission month, one session per service, the therapist per session, no therapist allowed, no second plan, the audit entry, and a refused plan undoing the settings).
+
+**Known gap for the directory (U9/U13):** the "This month's plan" column and the "Setup plan" action look at the current month only. A child whose initial plan is for a later admission month shows "Setup plan" for the current month, which would create a second plan. This needs a decision before the directory is changed.
+
+**Earlier note:** U21 and U22 built. Verified by 503 automated tests, a production build, 12 checks against Postgres (access follows the therapists, a removed therapist loses access, the lead specialist changes, one audit entry per save, a failed save changes nothing), and a rendered check of the desktop layout.
 
 **Open:**
 - Lead specialist choices are all active specialists. Filtering them by branch (D2) needs a branch on specialists, which they do not have.
@@ -320,7 +324,7 @@ Sizes are for one developer: **S** ≤ 0.5 day, **M** 1–2 days, **L** 3+ days.
 |---|---|---|---|
 | ✅ U21 | Therapist branch (`User.branchId`): set on the Users screen, required for therapists, cleared for other roles; the child form offers only therapists in the chosen branch, and the server enforces it | M | D2 |
 | ✅ U22 | Settings screen at `/children/[id]/settings`: lead specialist, admission date and cadence (read-only), read-only intake diagnoses, one therapist per enrolled service (D3), greyed-out services not enrolled, and the next-step note. Saved by `saveSettings` (`settings-actions.ts`, `settings-write.ts`, `settings.ts`): access follows the therapists, one audit entry `child.settings.save`. The old combined form (`child-form.tsx`) is removed from the child page; `saveChild` is kept for now (see below) | L | U17, U21, D3 |
-| U23 | "Save & Create Initial Monthly Plan": creates the plan for the admission month, blocks if a service has no therapist (D7, D8) | M | U22, U11 |
+| ✅ U23 | "Save & Create Initial Monthly Plan": saves the settings and creates the plan for the admission month (D7), one session per enrolled service, with the therapist chosen for it or none (D8). Only the child's specialist can create it. Both happen in one transaction, and the plan creation is audited (`plan.create`). The plan page shows the month in its address, and the create button is shown for the current month only | M | U22, U11 |
 | U24 | Step-tab completion from data (proforma complete, settings saved, plan exists) | S | U8, U18, U23 |
 
 ### U-F Monthly Therapy Plans (restyle and states)

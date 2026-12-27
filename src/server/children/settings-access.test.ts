@@ -14,6 +14,7 @@ const write = source("./settings-write.ts");
 const page = source("../../app/(portal)/children/[id]/settings/page.tsx");
 const form = source("../../app/(portal)/children/settings-form.tsx");
 const childPage = source("../../app/(portal)/children/[id]/page.tsx");
+const initialPlan = source("../plans/initial-plan.ts");
 
 test("saving the settings checks for an administrator or a specialist before it reads anything", () => {
   const body = actions.slice(actions.indexOf("export async function saveSettings("));
@@ -31,7 +32,7 @@ test("the server applies the settings rules on every save, not only the browser"
 });
 
 test("the save is one transaction, and the change and its audit entry are written inside it", () => {
-  assert.match(actions, /prisma\.\$transaction\(\(tx\) =>\s*writeSettings\(tx,/);
+  assert.match(actions, /prisma\.\$transaction\(async \(tx\) => \{\s*const written = await writeSettings\(tx,/);
   assert.equal(write.split("await writeAudit(tx, {").length - 1, 1);
   assert.doesNotMatch(write, /\bprisma\./, "the writer must use the transaction it is given");
   assert.doesNotMatch(actions, /await prisma\.(child|childTherapist|childAssignment)\.(create|createMany|update|updateMany|delete|deleteMany)\(/);
@@ -71,7 +72,22 @@ test("the child's page no longer carries the old combined form; settings have th
   assert.doesNotMatch(childPage, /#settings/);
 });
 
-test("the footer's second button waits for the initial plan, and says so as text", () => {
+test("the second button creates the initial plan only for the child's specialist, and says why it cannot", () => {
+  assert.match(form, /name="intent"\s+value="plan"/);
   assert.match(form, /Save &amp; Create Initial Monthly Plan →/);
   assert.match(form, /id="create-plan-note"/);
+  assert.match(page, /Only the child's specialist can create the initial plan\./);
+  assert.match(actions, /if \(createPlan && user\.role !== "SPECIALIST"\)/);
+});
+
+test("the initial plan is created in the same transaction as the settings, and a refused plan undoes the settings", () => {
+  assert.match(actions, /prisma\.\$transaction\(async \(tx\) => \{\s*const written = await writeSettings\(tx,/);
+  assert.match(actions, /createInitialPlan\(tx, \{/);
+  assert.match(actions, /class SaveRefused/);
+  assert.match(actions, /throw new SaveRefused\(written\.error\)/);
+});
+
+test("the initial plan is audited inside its transaction and touches the database only through it", () => {
+  assert.match(initialPlan, /await writeAudit\(tx, \{/);
+  assert.doesNotMatch(initialPlan, /\bprisma\./);
 });

@@ -8,6 +8,7 @@ import { unpairedUserIds, type Pairing } from "@/server/children/eligibility";
 import { ageLabel, calendarDate, formatChildDate } from "@/server/children/profile";
 import { assignmentChoices, visibleChild } from "@/server/children/query";
 import type { SettingsFormState } from "@/server/children/settings-actions";
+import { monthLabel, monthStartOf } from "@/server/plans/rules";
 import { SettingsForm, type SettingsService } from "../../settings-form";
 
 export const dynamic = "force-dynamic";
@@ -81,6 +82,14 @@ export default async function ChildSettingsPage({ params, searchParams }: Settin
     });
 
   const unpaired = unpairedUserIds(assignedIds, pairings);
+  // The initial plan is created by the child's specialist, for the admission month (D7), once there is a service.
+  const planBlockedReason =
+    user.role !== "SPECIALIST"
+      ? "Only the child's specialist can create the initial plan."
+      : services.length === 0
+        ? "Enrol the child for at least one service first."
+        : "";
+  const admissionMonth = monthStartOf(dateValue(child.enrolledOn)) ?? "";
   const initial: SettingsFormState = { error: "", specialistId: child.specialistId, pairings };
 
   return (
@@ -107,6 +116,8 @@ export default async function ChildSettingsPage({ params, searchParams }: Settin
         lockedSpecialist={user.role === "SPECIALIST" ? { id: child.specialistId, name: child.specialist.name } : undefined}
         branchName={child.branch.name}
         admittedOn={formatChildDate(dateValue(child.enrolledOn), timeZone)}
+        planMonthLabel={admissionMonth ? monthLabel(admissionMonth) : "the admission month"}
+        planBlockedReason={planBlockedReason}
 
         diagnoses={child.diagnoses.map((link) => ({ name: link.diagnosis.name, active: link.diagnosis.active }))}
         services={services}

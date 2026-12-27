@@ -24,6 +24,15 @@ export function monthStartOf(calendarDate: string): string | null {
   return `${match[1]}-${match[2]}-01`;
 }
 
+// The month a plan page shows: the one asked for in the address ("2027-01"), or the current month when none
+// is asked for or the value is not a month.
+export function planMonthFrom(raw: string | undefined, currentMonthStart: string): string {
+  if (raw === undefined || !/^\d{4}-\d{2}$/.test(raw)) {
+    return currentMonthStart;
+  }
+  return monthStartOf(`${raw}-01`) ?? currentMonthStart;
+}
+
 // "December 2026", for headings and messages.
 export function monthLabel(monthStart: string): string {
   const date = new Date(`${monthStart}T00:00:00.000Z`);

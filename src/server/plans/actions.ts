@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/db";
 import { getAppTimezone } from "@/lib/env";
 import { requireRole } from "@/server/auth/guards";
+import { writeAudit } from "@/server/audit/log";
 import { reviewPlanEditable, reviewPlanTransition, type PlanAction } from "./states";
 import { calendarDate } from "@/server/children/profile";
 import { finishWrite, formText, SERIALIZABLE, type WriteResult } from "@/server/catalogues/flow";
@@ -67,7 +68,8 @@ export async function createPlan(formData: FormData): Promise<void> {
           where: { childId },
           select: { therapyId: true, userId: true },
         });
-        await tx.monthlyPlan.create({
+        const plan = await tx.monthlyPlan.create({
+          select: { id: true },
           data: {
             childId,
             month,
@@ -80,6 +82,14 @@ export async function createPlan(formData: FormData): Promise<void> {
               })),
             },
           },
+        });
+        await writeAudit(tx, {
+          actorId: user.id,
+          action: "plan.create",
+          entityType: "MonthlyPlan",
+          entityId: plan.id,
+          childId,
+          after: { month: monthStart, status: "DRAFT" },
         });
         return { notice: `Created the plan for ${monthLabel(monthStart)}.` };
       }, SERIALIZABLE),

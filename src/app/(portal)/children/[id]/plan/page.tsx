@@ -7,7 +7,7 @@ import { requireRole } from "@/server/auth/guards";
 import { ageLabel, calendarDate } from "@/server/children/profile";
 import { visibleChild } from "@/server/children/query";
 import { goalsForPlan, pairingsForChild, planForChild } from "@/server/plans/query";
-import { FOCUS_MAX, monthLabel, monthStartOf } from "@/server/plans/rules";
+import { FOCUS_MAX, monthLabel, monthStartOf, planMonthFrom } from "@/server/plans/rules";
 import { approvePlan, createPlan, pausePlan, resumePlan, savePlan } from "@/server/plans/actions";
 import { StatusPill } from "@/components/shell/status-pill";
 
@@ -19,7 +19,7 @@ export default async function TherapyPlanPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; notice?: string }>;
+  searchParams: Promise<{ error?: string; notice?: string; month?: string }>;
 }) {
   // Only the child's own specialist reaches this page. Administrators and therapists are refused.
   const user = await requireRole(["SPECIALIST"]);
@@ -32,10 +32,13 @@ export default async function TherapyPlanPage({
     notFound();
   }
 
-  const monthStart = monthStartOf(calendarDate(new Date(), getAppTimezone()));
-  if (!monthStart) {
+  // The page shows the month in the address (for example the admission month), or the current month.
+  const currentMonth = monthStartOf(calendarDate(new Date(), getAppTimezone()));
+  if (!currentMonth) {
     throw new Error("The current date could not be read for the therapy plan.");
   }
+  const monthStart = planMonthFrom(query.month, currentMonth);
+  const isCurrentMonth = monthStart === currentMonth;
   const heading = monthLabel(monthStart);
   const age = ageLabel(child.dateOfBirth.toISOString().slice(0, 10), calendarDate(new Date(), getAppTimezone()));
 
@@ -93,6 +96,8 @@ export default async function TherapyPlanPage({
               Enrol the child for at least one therapy on the child&apos;s page first. The plan has one
               session for each therapy.
             </p>
+          ) : !isCurrentMonth ? (
+            <p className="hint">Only the current month&apos;s plan can be created from this page.</p>
           ) : (
             <form action={createPlan} className="form">
               <input type="hidden" name="childId" value={child.id} />

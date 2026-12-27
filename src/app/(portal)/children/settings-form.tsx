@@ -30,6 +30,8 @@ export function SettingsForm({
   lockedSpecialist,
   branchName,
   admittedOn,
+  planMonthLabel,
+  planBlockedReason,
   diagnoses,
   services,
   unassigned,
@@ -41,6 +43,10 @@ export function SettingsForm({
   lockedSpecialist?: { id: string; name: string };
   branchName: string;
   admittedOn: string;
+  /** The admission month, where the initial plan is created (D7). */
+  planMonthLabel: string;
+  /** Why the initial plan cannot be created by this person now; empty when it can. */
+  planBlockedReason: string;
   /** Intake diagnoses, shown read-only. Each is the name, with a flag for deactivated ones. */
   diagnoses: { name: string; active: boolean }[];
   services: SettingsService[];
@@ -181,20 +187,22 @@ export function SettingsForm({
           {services.length === 1 ? "service" : "services"} mapped
         </p>
         <div className="row-actions">
-          <button className="button" type="submit" disabled={pending}>
+          <button className="button secondary" type="submit" disabled={pending}>
             {pending ? "Saving…" : "Save Settings"}
           </button>
           <button
-            className="button secondary"
-            type="button"
-            disabled
+            className="button"
+            type="submit"
+            name="intent"
+            value="plan"
+            disabled={pending || planBlockedReason !== ""}
             aria-describedby="create-plan-note"
           >
             Save &amp; Create Initial Monthly Plan →
           </button>
         </div>
         <p className="hint" id="create-plan-note">
-          Creating the initial monthly plan is the next step; it is not available yet.
+          {planBlockedReason || `Creates the plan for ${planMonthLabel}, the admission month.`}
         </p>
       </div>
     </form>
