@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+// Structural checks for the month-based plan address (decision: /children/[id]/plans/[month]).
+
+function source(path: string): string {
+  return readFileSync(new URL(path, import.meta.url), "utf8");
+}
+
+const planPage = source("../../app/(portal)/children/[id]/plans/[month]/page.tsx");
+const plansIndex = source("../../app/(portal)/children/[id]/plans/page.tsx");
+const oldAddress = source("../../app/(portal)/children/[id]/plan/page.tsx");
+const actions = source("./actions.ts");
+const settingsActions = source("../children/settings-actions.ts");
+const workspace = source("../../components/shell/workspace.ts");
+const roster = source("../../app/(portal)/children/page.tsx");
+
+test("a plan address that is not a real month is not found, before anything is read", () => {
+  const month = planPage.indexOf("monthFromRoute(month)");
+  const read = planPage.indexOf("planForChild(");
+  assert.ok(month >= 0 && read > month, "the month is not checked before the plan is read");
+  assert.match(planPage, /if \(!monthStart\) \{\s*notFound\(\);/);
+});
+
+test("the month is taken from the address, so a plan can never be shown for the wrong month", () => {
+  assert.match(planPage, /const \{ id, month \} = await params;/);
+  assert.doesNotMatch(planPage, /searchParams: Promise<\{[^}]*month/);
+});
+
+test("the plan actions send the user back to the plan's own month", () => {
+  assert.match(actions, /planPath\(owned\.childId, owned\.month\.toISOString\(\)\.slice\(0, 7\)\)/);
+  assert.match(actions, /planPath\(childId, currentMonth \? currentMonth\.slice\(0, 7\) : ""\)/);
+});
+
+test("creating the initial plan from Settings sends the user to that month", () => {
+  assert.match(settingsActions, /\/plans\/\$\{monthStart\.slice\(0, 7\)\}\?notice=/);
+});
+
+test("the step tab and the roster both open the plans index, which finds the child's plan", () => {
+  assert.match(workspace, /return `\$\{base\}\/plans`;/);
+  assert.match(roster, /: `\/children\/\$\{row\.id\}\/plans`;/);
+});
+
+test("the plans index opens the child's most recent plan, or the current month, and checks visibility first", () => {
+  assert.match(plansIndex, /const child = await visibleChild\(user, id\);/);
+  assert.match(plansIndex, /latestPlanMonth\(child\.id\)\) \?\? currentMonth\.slice\(0, 7\)/);
+  assert.match(plansIndex, /redirect\(`\/children\/\$\{encodeURIComponent\(id\)\}\/plans\/\$\{month\}`\)/);
+});
+
+test("the old plan address redirects to the month", () => {
+  assert.match(oldAddress, /redirect\(`\/children\/\$\{encodeURIComponent\(id\)\}\/plans\/\$\{month\}`\)/);
+});
+
+test("the plan screen uses the decided wording: Activate and Save Draft", () => {
+  assert.match(planPage, /Activate plan/);
+  assert.match(planPage, /Save Draft/);
+  assert.doesNotMatch(planPage, /Approve plan|>\s*Save plan\s*</);
+});

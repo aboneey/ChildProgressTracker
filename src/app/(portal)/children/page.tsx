@@ -93,7 +93,7 @@ export default async function ChildrenDirectoryPage({
   const rows: ManageRow[] = data.rows.map((row) => {
     const age = ageLabel(row.dateOfBirth, today);
     const href =
-      row.action === "view-profile" ? `/children/${row.id}` : `/children/${row.id}/plan`;
+      row.action === "view-profile" ? `/children/${row.id}` : `/children/${row.id}/plans`;
     const buttonClass = row.action === "open-plan" || row.action === "setup-plan" ? "button" : "button secondary";
     return {
       id: row.id,

@@ -149,7 +149,7 @@ export async function saveSettings(_prev: SettingsFormState, formData: FormData)
       ? `Settings saved and the plan for ${plan} created.`
       : `Settings saved. The plan for ${plan} is already open.`;
     redirect(
-      `/children/${encodeURIComponent(id)}/plan?month=${encodeURIComponent(monthStart.slice(0, 7))}&notice=${encodeURIComponent(notice)}`,
+      `/children/${encodeURIComponent(id)}/plans/${monthStart.slice(0, 7)}?notice=${encodeURIComponent(notice)}`,
     );
   }
   redirect(`/children/${encodeURIComponent(id)}/settings?notice=${encodeURIComponent("Settings saved.")}`);

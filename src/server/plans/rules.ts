@@ -24,13 +24,13 @@ export function monthStartOf(calendarDate: string): string | null {
   return `${match[1]}-${match[2]}-01`;
 }
 
-// The month a plan page shows: the one asked for in the address ("2027-01"), or the current month when none
-// is asked for or the value is not a month.
-export function planMonthFrom(raw: string | undefined, currentMonthStart: string): string {
-  if (raw === undefined || !/^\d{4}-\d{2}$/.test(raw)) {
-    return currentMonthStart;
+// The first day of the month named in a plan address ("2027-01" gives "2027-01-01"), or null when the address
+// does not name a real month. A plan page for an address that is not a month is not found.
+export function monthFromRoute(raw: string): string | null {
+  if (!/^\d{4}-\d{2}$/.test(raw)) {
+    return null;
   }
-  return monthStartOf(`${raw}-01`) ?? currentMonthStart;
+  return monthStartOf(`${raw}-01`);
 }
 
 // "December 2026", for headings and messages.

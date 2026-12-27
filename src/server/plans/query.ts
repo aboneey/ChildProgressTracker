@@ -1,5 +1,16 @@
 import { prisma } from "@/lib/db";
 
+// The most recent month that has a plan for this child, as YYYY-MM, or null when there is none. The plan entry
+// point opens it, so a plan for a later admission month is reachable.
+export async function latestPlanMonth(childId: string): Promise<string | null> {
+  const plan = await prisma.monthlyPlan.findFirst({
+    where: { childId },
+    orderBy: { month: "desc" },
+    select: { month: true },
+  });
+  return plan ? plan.month.toISOString().slice(0, 7) : null;
+}
+
 // The plan for one child and one month (a date such as "2026-12-01"), with its sessions in order and
 // the goals placed in each.
 export async function planForChild(childId: string, monthStart: string) {

@@ -139,7 +139,9 @@ export async function saveIntake(_prev: IntakeFormState, formData: FormData): Pr
     }
   }
 
-  redirect(
-    `/children/${childId}?notice=${encodeURIComponent(mode === "complete" ? "Proforma complete." : "Proforma draft saved.")}`,
-  );
+  // A complete record goes on to Profile & Therapy Settings, which is the next step. A draft stays on the proforma.
+  if (mode === "complete") {
+    redirect(`/children/${childId}/settings?notice=${encodeURIComponent("Proforma complete.")}`);
+  }
+  redirect(`/children/${childId}?notice=${encodeURIComponent("Proforma draft saved.")}`);
 }

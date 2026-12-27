@@ -33,7 +33,7 @@ function hrefFor(id: TabId, childId: string): string | undefined {
     case "settings":
       return `${base}/settings`;
     case "plans":
-      return `${base}/plan`;
+      return `${base}/plans`;
     case "progress":
       return undefined;
   }

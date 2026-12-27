@@ -55,6 +55,12 @@ test("each Others / specify text box is shown only when its choice is ticked", (
   assert.match(form, /trailing=\{/);
 });
 
+test("a complete save goes on to Profile & Therapy Settings, and a draft save stays on the proforma", () => {
+  assert.match(actions, /if \(mode === "complete"\) \{\s*redirect\(`\/children\/\$\{childId\}\/settings\?notice=/);
+  assert.match(actions, /redirect\(`\/children\/\$\{childId\}\?notice=\$\{encodeURIComponent\("Proforma draft saved\."\)\}`\);/);
+  assert.match(source("../../app/(portal)/children/[id]/settings/page.tsx"), /"Proforma complete\."/);
+});
+
 test("the two buttons send the draft and complete modes the save action expects", () => {
   assert.match(form, /name="mode" value="draft"/);
   assert.match(form, /name="mode" value="complete"/);

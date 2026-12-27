@@ -20,16 +20,18 @@ import {
 // therapists have no access to plans. Every action checks this itself, because a server action is
 // a separate endpoint and can be called without loading the page.
 
-function planPath(childId: string): string {
-  return `/children/${childId}/plan`;
+// A child's plan for one month, addressed as YYYY-MM. Without a month, the child's plans.
+function planPath(childId: string, month: string): string {
+  return month ? `/children/${childId}/plans/${month}` : `/children/${childId}/plans`;
 }
 
 export async function createPlan(formData: FormData): Promise<void> {
   const user = await requireRole(["SPECIALIST"]);
   const childId = formText(formData, "childId");
 
+  const currentMonth = monthStartOf(calendarDate(new Date(), getAppTimezone()));
   await finishWrite(
-    planPath(childId),
+    planPath(childId, currentMonth ? currentMonth.slice(0, 7) : ""),
     () =>
       prisma.$transaction(async (tx): Promise<WriteResult> => {
         const child = await tx.child.findFirst({
@@ -105,9 +107,12 @@ export async function savePlan(formData: FormData): Promise<void> {
   // children list. Otherwise the message goes back to that child's plan.
   const owned = await prisma.monthlyPlan.findUnique({
     where: { id: planId },
-    select: { childId: true, child: { select: { specialistId: true } } },
+    select: { childId: true, month: true, child: { select: { specialistId: true } } },
   });
-  const base = owned && owned.child.specialistId === user.id ? planPath(owned.childId) : "/children";
+  const base =
+    owned && owned.child.specialistId === user.id
+      ? planPath(owned.childId, owned.month.toISOString().slice(0, 7))
+      : "/children";
 
   // The form posts one set of fields per session, named by the session id.
   const submitted: SessionInput[] = formData.getAll("sessionId").map((value) => {
@@ -216,9 +221,12 @@ async function changePlanStatus(specialistId: string, formData: FormData, action
 
   const owned = await prisma.monthlyPlan.findUnique({
     where: { id: planId },
-    select: { childId: true, child: { select: { specialistId: true } } },
+    select: { childId: true, month: true, child: { select: { specialistId: true } } },
   });
-  const base = owned && owned.child.specialistId === specialistId ? planPath(owned.childId) : "/children";
+  const base =
+    owned && owned.child.specialistId === specialistId
+      ? planPath(owned.childId, owned.month.toISOString().slice(0, 7))
+      : "/children";
 
   await finishWrite(
     base,

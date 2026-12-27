@@ -11,7 +11,7 @@ function source(path: string): string {
 }
 
 const actions = source("./actions.ts");
-const page = source("../../app/(portal)/children/[id]/plan/page.tsx");
+const page = source("../../app/(portal)/children/[id]/plans/[month]/page.tsx");
 
 test("the plan page admits only a specialist, before it reads anything", () => {
   const guard = page.indexOf('requireRole(["SPECIALIST"])');

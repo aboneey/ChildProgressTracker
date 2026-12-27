@@ -13,7 +13,7 @@ import { SettingsForm, type SettingsService } from "../../settings-form";
 
 export const dynamic = "force-dynamic";
 
-const NOTICES = ["Settings saved."];
+const NOTICES = ["Settings saved.", "Proforma complete."];
 
 type SettingsPageProps = {
   params: Promise<{ id: string }>;
