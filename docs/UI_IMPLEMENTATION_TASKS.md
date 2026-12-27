@@ -369,6 +369,28 @@ Sizes are for one developer: **S** ≤ 0.5 day, **M** 1–2 days, **L** 3+ days.
 | D19 | **Progress scale.** The mockups show Achieved (100%), In Progress (60%) and With Support (40%). They do not show Emerging or Not started. The scale is still open from earlier. | Confirm which statuses exist; the mockups suggest three plus Achieved | Badges and plan progress |
 | D20 | **Login screen design** (not supplied). | Same palette and centred card | U4 |
 
+### 7a. Plan screens (three mockups)
+
+Mockups: `Initial_Monthly_Therapy_Plan_Mockup-v3.pdf` (setup), `Active_Monthly_Tracking_Mockup.pdf` (tracking), `Month_End_Rollover_Modal_Mockup.pdf` (rollover). Each is one page.
+
+**Decided by the project owner:**
+- Use "Activate" for approving a draft plan, and "Lock" for making a month read-only at rollover.
+- Use "Progress Report" (not "AI Progress Report"); AI drafts stay out of MVP (D16).
+
+**Decided by the project owner:**
+- **Routes (accepted):** `/children/[id]/plans/[month]` (month as YYYY-MM). It shows the setup view for a draft, the tracking view for an active plan, and a read-only view for a locked month. `/children/[id]/plans/[month]/rollover` opens the rollover modal. This replaces `/children/[id]/plan?month=`, which silently falls back to the current month when the month is missing, and gives each month a bookmarkable address.
+- **Progress entry:** for each goal, a percent in 10% steps (0 to 100), a specialist note, and a status derived from the percent. Changes are saved as they're made (debounced), with one audit entry per save. Plan progress is the mean of reported goal percents, and goals achieved is the count at 100%, as the existing plan rule already says.
+- **Storage:** per plan goal, a baseline percent, the reported percent (null until reported), a note, and who reported it and when.
+
+- **Status is derived from the percent:** 100% is Achieved, 50 to 99% is In Progress, below 50% is With Support. These thresholds are configuration that an administrator can change later; the screen to change them is not built yet. The status dropdown in the mockup is read as a display, not a choice.
+- **Adding and removing goals** on an active plan is allowed until the month is locked.
+- **Progress is recorded by the child's specialist only.** Recording by therapists is deferred; the access rules stay as they are.
+- **Autosave is kept.** The "Save Progress Update" button is not needed, because each change is saved as it is made.
+- Plan content (goals, therapists) and progress entry are separate: progress stays editable while the plan is active, and only locking stops it.
+- Plan-screen content (goals and therapists) and progress entry need separate permissions: progress stays editable while the plan is active, and only locking stops it.
+
+**Step 1 built (data):** per plan goal, a baseline percent, the reported percent, a note, and who reported it and when (migration `20261230090000_plan_goal_progress`). Percents are steps of 10 from 0 to 100; the database refuses anything else, and a note over 1000 characters. Status is derived from the percent with the thresholds in `src/server/plans/progress.ts`. The thresholds are read from the setting `plan.progressThresholds` and fall back to 100% Achieved, 50% In Progress when missing or invalid. Plan progress is the mean of reported goals, and goals achieved is the count at the Achieved threshold. Verified by 537 automated tests and database checks (defaults, the refusals, the stored thresholds), with no drift from the migrations.
+
 ## 8. Gaps that block design or build
 
 1. **Monthly Therapy Plan screen** (desktop and phone). Needed for U25 and U27.

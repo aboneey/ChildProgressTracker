@@ -42,6 +42,7 @@ model User {
   approvedPlans         MonthlyPlan[]      @relation("PlanApprovedBy")
   diagnosisAdds         ChildDiagnosis[]   @relation("DiagnosisAddedBy")
   auditEntries          AuditLog[]         @relation("AuditActor")
+  progressReports       PlanSessionGoal[]  @relation("ProgressReportedBy")
 }
 
 enum ChildStatus {
@@ -257,6 +258,14 @@ model PlanSessionGoal {
   goal      TherapyGoal? @relation(fields: [goalId], references: [id], onDelete: Restrict)
   title     String
   sortOrder Int          @default(0)
+  /// Where the goal starts this month, in steps of 10 (0 to 100). 0 for a new goal; last month's reported percent for a carried-forward one.
+  baselinePercent      Int      @default(0)
+  /// The percent reported this month, in steps of 10. Null until reported; unreported goals are left out of plan averages.
+  progressPercent      Int?
+  progressNote         String?
+  progressReportedById String?
+  progressReportedBy   User?    @relation("ProgressReportedBy", fields: [progressReportedById], references: [id], onDelete: Restrict)
+  progressReportedAt   DateTime?
 
   @@unique([planId, goalId])
   @@index([sessionId])
