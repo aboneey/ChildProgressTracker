@@ -6,6 +6,8 @@ const withSerwist = withSerwistInit({
   swDest: "public/sw.js",
   additionalPrecacheEntries: [{ url: "/offline", revision: "offline-v1" }],
   disable: process.env.NODE_ENV === "development",
+  // By default the page reloads when the connection returns, which would lose a note that is still being typed.
+  reloadOnOnline: false,
 });
 
 const nextConfig: NextConfig = {

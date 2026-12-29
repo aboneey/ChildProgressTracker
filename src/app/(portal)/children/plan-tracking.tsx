@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useState } from "react";
 import { ProgressTrack } from "@/components/shell/progress-track";
 import { StatusPill } from "@/components/shell/status-pill";
@@ -10,7 +11,7 @@ import {
   stepPercent,
   type ProgressThresholds,
 } from "@/server/plans/progress";
-import { saveGoalProgress } from "@/server/plans/progress-actions";
+import { saveGoalProgress, type ProgressSave } from "@/server/plans/progress-actions";
 import { GOAL_STATUS_LABEL, GOAL_STATUS_VARIANT } from "./goal-status";
 
 // The tracking view of an active plan (Active Monthly Tracking mockup). Each goal's percent is recorded in 10%
@@ -37,6 +38,8 @@ type GoalState = {
   saving: boolean;
   error: string;
 };
+
+const NOT_CONFIRMED = "This change may not have been saved. Check your connection and try again.";
 
 export function PlanTracking({
   heading,
@@ -67,20 +70,28 @@ export function PlanTracking({
     thresholds,
   );
 
-  // Saves one goal. The screen shows the new value at once, and puts the old one back if the save is refused.
+  // Saves one goal. The screen shows the new value at once, and puts the old percent back if the save is
+  // refused or gets no answer. What was typed in the note stays, so it can be saved again.
   async function save(goal: TrackedGoal, percent: number | null, note: string) {
     const previous = states[goal.id];
     setStates((current) => ({
       ...current,
       [goal.id]: { ...current[goal.id], percent, note, saving: true, error: "" },
     }));
-    const result = await saveGoalProgress(goal.id, percent, note);
+    let result: ProgressSave;
+    try {
+      result = await saveGoalProgress(goal.id, percent, note);
+    } catch (error) {
+      // A signed-out user is redirected by an error of Next's own, which must pass through.
+      unstable_rethrow(error);
+      result = { error: NOT_CONFIRMED, savedAt: "" };
+    }
     setStates((current) => {
       const now = current[goal.id];
       if (result.error) {
         return {
           ...current,
-          [goal.id]: { ...now, percent: previous?.percent ?? null, note: previous?.note ?? "", saving: false, error: result.error },
+          [goal.id]: { ...now, percent: previous?.percent ?? null, saving: false, error: result.error },
         };
       }
       return {
