@@ -31,7 +31,7 @@ export function PlanGoalsPanel({
           {footerActions}
           <button
             type="button"
-            className="button secondary"
+            className="button secondary button--goals"
             aria-expanded={open}
             aria-controls="manage-goals"
             onClick={() => setOpen((current) => !current)}

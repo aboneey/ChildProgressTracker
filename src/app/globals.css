@@ -1101,13 +1101,20 @@ details .form {
   align-items: center;
   min-height: 44px;
   padding: 0 14px;
-  border: 1px solid var(--control-line);
+  border: 1px solid var(--color-slate-300);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--color-slate-600);
   font-size: 0.9375rem;
   white-space: nowrap;
   text-decoration: none;
+}
+
+/* A finished step, as in the mockups. The tick says the same without colour. */
+.workspace-tabs .step-tab--completed {
+  background: var(--color-primary-100);
+  border-color: var(--color-primary-border);
+  color: var(--color-primary-800);
 }
 
 /* Declared after the general tab rule above, so the current tab keeps its active colours. */
@@ -1350,18 +1357,19 @@ details .form {
 .setup-tab {
   min-height: 44px;
   padding: 0 14px;
-  border: 1px solid var(--control-line);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--color-slate-700);
+  border: 1px solid var(--color-slate-300);
+  border-radius: var(--radius-md);
+  background: var(--color-slate-100);
+  color: var(--color-slate-600);
   font-weight: 600;
   cursor: pointer;
 }
 
+/* The chosen service is dark, so it is not confused with the blue workflow step above it. */
 .setup-tab--active {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--surface);
+  border-color: var(--color-slate-900);
+  background: var(--color-slate-900);
+  color: var(--color-white);
 }
 
 .setup-pane[hidden] {
@@ -1645,4 +1653,32 @@ details .form {
 .intake-footer .row-actions .rollover-submit {
   height: auto;
   white-space: normal;
+}
+
+/* Overall average and goals achieved: one pale blue card with a divider, as in the tracking mockup. */
+.plan-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 30rem;
+  padding: 12px 16px;
+  border: 1px solid var(--color-primary-soft-border);
+  border-radius: var(--radius-md);
+  background: var(--color-primary-50);
+}
+
+.plan-summary > div + div {
+  padding-left: 16px;
+  border-left: 1px solid var(--color-primary-soft-border);
+}
+
+/* The mockup's brighter green. Large bold text needs 3:1 on this background, and it has 3.03:1. */
+.plan-summary .kpi-value--success {
+  color: var(--color-success-600);
+}
+
+/* "+ Add / Remove Goals" is the blue outlined button of the mockup. */
+.button.secondary.button--goals {
+  border-color: var(--color-primary-600);
+  background: var(--color-primary-50);
+  color: var(--color-primary-700);
 }

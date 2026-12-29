@@ -23,6 +23,8 @@ export type WorkspaceTab = {
   /** Absent for a tab that is not built yet. */
   href?: string;
   current: boolean;
+  /** Finished steps are shown in light blue with a tick, as in the mockups. */
+  done: boolean;
 };
 
 function hrefFor(id: TabId, childId: string): string | undefined {
@@ -49,11 +51,33 @@ export function visibleTabIds(role: Role): readonly TabId[] {
   return TAB_IDS.filter((id) => id !== "plans");
 }
 
-export function workspaceTabs(role: Role, childId: string, current: TabId): WorkspaceTab[] {
+// The steps that are finished for a child: the proforma once it is complete, and the settings once every
+// enrolled service has a therapist.
+export function completedSteps(child: {
+  intakeStatus: "DRAFT" | "COMPLETE";
+  therapies: readonly { therapists: readonly unknown[] }[];
+}): TabId[] {
+  const steps: TabId[] = [];
+  if (child.intakeStatus === "COMPLETE") {
+    steps.push("proforma");
+  }
+  if (child.therapies.length > 0 && child.therapies.every((enrolment) => enrolment.therapists.length > 0)) {
+    steps.push("settings");
+  }
+  return steps;
+}
+
+export function workspaceTabs(
+  role: Role,
+  childId: string,
+  current: TabId,
+  completed: readonly TabId[] = [],
+): WorkspaceTab[] {
   return visibleTabIds(role).map((id) => ({
     id,
     label: TAB_LABELS[id],
     href: hrefFor(id, childId),
     current: id === current,
+    done: completed.includes(id),
   }));
 }

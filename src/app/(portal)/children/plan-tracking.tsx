@@ -96,13 +96,13 @@ export function PlanTracking({
 
   return (
     <div className="stack">
-      <div className="setup-columns">
-        <div className="setup-panel">
-          <p className="hint">Overall average</p>
+      <div className="plan-summary">
+        <div>
+          <p className="kpi-label">Overall avg</p>
           <p className="kpi-value kpi-value--primary">{summary.average === null ? "Not yet reported" : `${summary.average}%`}</p>
         </div>
-        <div className="setup-panel">
-          <p className="hint">Goals achieved</p>
+        <div>
+          <p className="kpi-label">Goals achieved</p>
           <p className="kpi-value kpi-value--success">
             {summary.achieved} / {summary.total}
           </p>

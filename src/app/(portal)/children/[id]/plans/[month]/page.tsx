@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ManageStatus } from "@/components/admin/manage-table";
+import { completedSteps } from "@/components/shell/workspace";
 import { ChildWorkspaceHeader } from "@/components/shell/workspace-header";
 import { StatusPill } from "@/components/shell/status-pill";
 import { prisma } from "@/lib/db";
@@ -140,6 +141,7 @@ export default async function TherapyPlanPage({
         branch={child.branch.name}
         active={child.status === "ACTIVE"}
         current="plans"
+        completed={completedSteps(child)}
       />
       <div className="plan-heading">
         <h2>Therapy plan</h2>

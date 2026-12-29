@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ManageStatus } from "@/components/admin/manage-table";
 import { KpiCard } from "@/components/shell/kpi-card";
 import { StatusPill } from "@/components/shell/status-pill";
+import { completedSteps } from "@/components/shell/workspace";
 import { ChildWorkspaceHeader } from "@/components/shell/workspace-header";
 import { prisma } from "@/lib/db";
 import { getAppTimezone } from "@/lib/env";
@@ -75,6 +76,7 @@ export default async function RolloverPage({
         branch={child.branch.name}
         active={child.status === "ACTIVE"}
         current="plans"
+        completed={completedSteps(child)}
       />
       <h2>{opensNext ? `Finalise ${thisMonth} and open ${nextMonth}` : `Finalise ${thisMonth}`}</h2>
       <ManageStatus error={query.error} />

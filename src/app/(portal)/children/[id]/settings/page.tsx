@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { completedSteps } from "@/components/shell/workspace";
 import { ChildWorkspaceHeader } from "@/components/shell/workspace-header";
 import { getAppTimezone } from "@/lib/env";
 import { requireUser } from "@/server/auth/guards";
@@ -103,6 +104,7 @@ export default async function ChildSettingsPage({ params, searchParams }: Settin
         branch={child.branch.name}
         active={child.status === "ACTIVE"}
         current="settings"
+        completed={completedSteps(child)}
       />
       {notice ? (
         <p className="notice" role="status">

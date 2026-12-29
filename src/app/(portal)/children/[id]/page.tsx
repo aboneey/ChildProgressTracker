@@ -8,6 +8,7 @@ import { intakeChoices, visibleChild } from "@/server/children/query";
 import { canManageChildren } from "@/server/children/access";
 import { decryptField } from "@/server/children/field-crypto";
 import { IntakeForm } from "../intake-form";
+import { completedSteps } from "@/components/shell/workspace";
 import { ChildWorkspaceHeader } from "@/components/shell/workspace-header";
 
 export const dynamic = "force-dynamic";
@@ -90,6 +91,7 @@ export default async function ChildPage({ params, searchParams }: ChildPageProps
         branch={child.branch.name}
         active={child.status === "ACTIVE"}
         current="proforma"
+        completed={completedSteps(child)}
       />
       {notice ? (
         <p className="notice" role="status">
