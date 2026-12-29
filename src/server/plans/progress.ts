@@ -13,6 +13,11 @@ export type ProgressThresholds = { achievedFrom: number; inProgressFrom: number 
 
 export const DEFAULT_PROGRESS_THRESHOLDS: ProgressThresholds = { achievedFrom: 100, inProgressFrom: 50 };
 
+// The percent after one press of the +10% or -10% button, kept between 0 and 100.
+export function stepPercent(current: number, delta: -10 | 10): number {
+  return Math.min(100, Math.max(0, current + delta));
+}
+
 // A percent the plan can hold: a whole number from 0 to 100 in steps of 10.
 export function isProgressStep(value: number): boolean {
   return Number.isInteger(value) && value >= 0 && value <= 100 && value % PROGRESS_STEP === 0;

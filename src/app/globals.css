@@ -1134,6 +1134,24 @@ details .form {
   margin: 0;
 }
 
+/* The plan page heading: the title, the month choice, and the plan's status with its action, on one line. */
+.plan-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.plan-heading h2 {
+  margin: 0;
+}
+
+.plan-month-select {
+  width: auto;
+  min-width: 16rem;
+  font-weight: 650;
+}
+
 /* Children Directory. */
 .kpi-grid {
   display: grid;
@@ -1278,7 +1296,8 @@ details .form {
 
 /* The proforma and settings pages are wider than the other screens, as in the mockup, so the two columns
    and the footer buttons sit side by side. Other pages keep the narrower column. */
-.content:has(.intake-form) {
+.content:has(.intake-form),
+.content:has(.intake-footer) {
   width: min(1040px, 100%);
 }
 
@@ -1290,9 +1309,16 @@ details .form {
 .intake-footer .row-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: 12px;
   margin-left: auto;
+}
+
+/* A footer action inside a form (for example Pause plan) sizes to its button, so it sits in line with the others. */
+.intake-footer .row-actions form {
+  width: auto;
+  margin: 0;
 }
 
 .intake-summary {
@@ -1427,6 +1453,63 @@ details .form {
 
 .setup-selected > span:first-child {
   flex: 1 1 100%;
+}
+
+/* Tracking view goal card: the title, baseline and status on one line; the progress bar and its buttons on one line. */
+.goal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.goal-head h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.goal-head h3 .hint {
+  margin: 0;
+  font-weight: 500;
+}
+
+.goal-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+
+.goal-progress-label {
+  color: var(--color-slate-700);
+  font-weight: 600;
+}
+
+.goal-progress-track {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.goal-progress-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.goal-progress-controls output {
+  min-width: 3.5ch;
+  text-align: center;
+  font-weight: 700;
+}
+
+.goal-progress-controls .button {
+  min-height: 44px;
+  padding: 0 12px;
 }
 
 /* Services in two columns, as in the mockup: each tick box and name is one aligned tile. */

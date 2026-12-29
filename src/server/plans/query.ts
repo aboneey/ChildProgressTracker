@@ -1,5 +1,16 @@
 import { prisma } from "@/lib/db";
 
+// Every month that has a plan for this child, most recent first, with the plan's status. The plan page's month
+// dropdown lists these.
+export async function planMonthsForChild(childId: string): Promise<{ month: string; status: string }[]> {
+  const rows = await prisma.monthlyPlan.findMany({
+    where: { childId },
+    orderBy: { month: "desc" },
+    select: { month: true, status: true },
+  });
+  return rows.map((row) => ({ month: row.month.toISOString().slice(0, 7), status: row.status }));
+}
+
 // The most recent month that has a plan for this child, as YYYY-MM, or null when there is none. The plan entry
 // point opens it, so a plan for a later admission month is reachable.
 export async function latestPlanMonth(childId: string): Promise<string | null> {
@@ -28,7 +39,14 @@ export async function planForChild(childId: string, monthStart: string) {
           therapy: { select: { id: true, name: true, code: true } },
           goals: {
             orderBy: { sortOrder: "asc" },
-            select: { goalId: true, title: true },
+            select: {
+              id: true,
+              goalId: true,
+              title: true,
+              baselinePercent: true,
+              progressPercent: true,
+              progressNote: true,
+            },
           },
         },
       },

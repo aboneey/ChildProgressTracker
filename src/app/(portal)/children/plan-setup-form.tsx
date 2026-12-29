@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { StatusPill } from "@/components/shell/status-pill";
-import { savePlan } from "@/server/plans/actions";
+import { saveActiveGoals, savePlan } from "@/server/plans/actions";
 
 // The setup screen for a draft plan (Initial Monthly Plan mockup). One tab per enrolled service. Each tab has
 // the service's goal catalogue on the left, and the goals chosen for the month on the right. The fields keep the
@@ -31,11 +31,14 @@ export function PlanSetupForm({
   planId,
   heading,
   sessions,
+  mode = "draft",
 }: {
   planId: string;
   /** The plan's month, for example "January 2027". */
   heading: string;
   sessions: SetupSession[];
+  /** A draft is saved in full. An active plan only has its goals added or removed; progress is kept. */
+  mode?: "draft" | "active";
 }) {
   const [active, setActive] = useState(0);
   const [picked, setPicked] = useState<Record<string, string[]>>(() =>
@@ -75,7 +78,7 @@ export function PlanSetupForm({
   const needle = query.trim().toLowerCase();
 
   return (
-    <form action={savePlan} className="plan-setup">
+    <form action={mode === "draft" ? savePlan : saveActiveGoals} className="plan-setup">
       <input type="hidden" name="planId" value={planId} />
 
       {missing.length > 0 ? (
@@ -249,7 +252,7 @@ export function PlanSetupForm({
         </p>
         <div className="row-actions">
           <button className="button secondary" type="submit">
-            Save Draft
+            {mode === "draft" ? "Save Draft" : "Save goal changes"}
           </button>
         </div>
       </div>

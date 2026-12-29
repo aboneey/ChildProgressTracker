@@ -5,8 +5,16 @@ import {
   goalStatusFor,
   isProgressStep,
   planProgress,
+  stepPercent,
   thresholdsFrom,
 } from "./progress.ts";
+
+test("each press moves progress by 10%, and never past 0 or 100", () => {
+  assert.equal(stepPercent(50, 10), 60);
+  assert.equal(stepPercent(50, -10), 40);
+  assert.equal(stepPercent(100, 10), 100);
+  assert.equal(stepPercent(0, -10), 0);
+});
 
 test("with the default thresholds, 100% is Achieved, 50 to 90% is In Progress, and below 50% is With Support", () => {
   const t = DEFAULT_PROGRESS_THRESHOLDS;

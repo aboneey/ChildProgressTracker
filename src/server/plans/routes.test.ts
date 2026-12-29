@@ -52,6 +52,23 @@ test("the old plan address redirects to the month", () => {
   assert.match(oldAddress, /redirect\(`\/children\/\$\{encodeURIComponent\(id\)\}\/plans\/\$\{month\}`\)/);
 });
 
+test("the plan heading holds the month choice and the plan's status, and the choice lists every plan's status", () => {
+  const monthSelect = source("../../app/(portal)/children/plan-month-select.tsx");
+  const heading = planPage.slice(planPage.indexOf("<div className=\"plan-heading\">"), planPage.indexOf("</div>\n      <ManageStatus"));
+  assert.match(heading, /<PlanMonthSelect/);
+  assert.match(heading, /<div className="plan-status">/);
+  assert.match(heading, /No plan/);
+  assert.match(planPage, /planMonthsForChild\(child\.id\)/);
+  assert.match(planPage, /label: monthLabel\(`\$\{value\}-01`\),/);
+  assert.doesNotMatch(planPage, /PLAN_STATUS_LABEL/);
+  const footer = planPage.slice(planPage.indexOf("<PlanGoalsPanel"), planPage.indexOf("/>", planPage.indexOf("editor={")) + 2);
+  assert.match(footer, /footerActions=\{/);
+  assert.match(footer, /action=\{pausePlan\}/);
+  assert.doesNotMatch(heading, /action=\{pausePlan\}/, "Pause is in the footer, not the heading");
+  assert.match(monthSelect, /aria-label="Plan month"/);
+  assert.match(monthSelect, /router\.push\(`\/children\/\$\{encodeURIComponent\(childId\)\}\/plans\/\$\{event\.target\.value\}`\)/);
+});
+
 test("the plan screen uses the decided wording: Activate and Save Draft", () => {
   const setup = source("../../app/(portal)/children/plan-setup-form.tsx");
   assert.match(planPage, /Activate plan/);
@@ -62,7 +79,7 @@ test("the plan screen uses the decided wording: Activate and Save Draft", () => 
 test("the draft plan uses the setup screen, with one tab per service and the save that the rules check", () => {
   const setup = source("../../app/(portal)/children/plan-setup-form.tsx");
   assert.match(planPage, /<PlanSetupForm/);
-  assert.match(setup, /<form action=\{savePlan\}/);
+  assert.match(setup, /action=\{mode === "draft" \? savePlan : saveActiveGoals\}/);
   assert.match(setup, /role="tablist"/);
   for (const field of ["sessionId", "therapist_", "goal_", "custom_"]) {
     assert.match(setup, new RegExp(field), `the setup screen does not post ${field}`);

@@ -29,7 +29,7 @@ test("every plan action checks for a specialist as its first step", () => {
   const exported = [
     ...actions.matchAll(/export async function (\w+)\(formData: FormData\): Promise<void> \{\s*([^\n]+)/g),
   ];
-  assert.deepEqual(exported.map((match) => match[1]), ["createPlan", "savePlan", "approvePlan", "pausePlan", "resumePlan"]);
+  assert.deepEqual(exported.map((match) => match[1]), ["createPlan", "savePlan", "approvePlan", "pausePlan", "resumePlan", "saveActiveGoals"]);
   for (const [, name, firstLine] of exported) {
     assert.match(firstLine, /requireRole\(\["SPECIALIST"\]\)/, `${name} does not check for a specialist first`);
   }

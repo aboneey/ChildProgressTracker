@@ -277,3 +277,168 @@ export async function resumePlan(formData: FormData): Promise<void> {
   const user = await requireRole(["SPECIALIST"]);
   return changePlanStatus(user.id, formData, "resume");
 }
+
+// Adds and removes goals on an active plan, until the month is locked. Only the goals that changed are written:
+// a goal that stays keeps its baseline and its progress. A removed goal's progress is removed with it.
+export async function saveActiveGoals(formData: FormData): Promise<void> {
+  const user = await requireRole(["SPECIALIST"]);
+  const planId = formText(formData, "planId");
+
+  const owned = await prisma.monthlyPlan.findUnique({
+    where: { id: planId },
+    select: { childId: true, month: true, child: { select: { specialistId: true } } },
+  });
+  const base =
+    owned && owned.child.specialistId === user.id
+      ? planPath(owned.childId, owned.month.toISOString().slice(0, 7))
+      : "/children";
+
+  const submitted: SessionInput[] = formData.getAll("sessionId").map((value) => {
+    const id = String(value);
+    return {
+      id,
+      therapistId: String(formData.get(`therapist_${id}`) ?? ""),
+      goalIds: formData.getAll(`goal_${id}`).map(String),
+      customGoals: String(formData.get(`custom_${id}`) ?? ""),
+    };
+  });
+
+  await finishWrite(
+    base,
+    () =>
+      prisma.$transaction(async (tx): Promise<WriteResult> => {
+        const plan = await tx.monthlyPlan.findUnique({
+          where: { id: planId },
+          select: {
+            id: true,
+            childId: true,
+            status: true,
+            child: { select: { specialistId: true } },
+            sessions: {
+              select: {
+                id: true,
+                therapyId: true,
+                goals: { select: { id: true, goalId: true, title: true } },
+              },
+            },
+          },
+        });
+        if (!plan || plan.child.specialistId !== user.id) {
+          return { error: "That plan was not found." };
+        }
+        if (plan.status !== "ACTIVE") {
+          return { error: "Only an active plan can have goals added or removed this way." };
+        }
+
+        const therapyIds = [...new Set(plan.sessions.map((session) => session.therapyId))];
+        const pairings = await tx.childTherapist.findMany({
+          where: { childId: plan.childId },
+          select: { therapyId: true, userId: true },
+        });
+        const library: LibraryGoal[] = therapyIds.length
+          ? await tx.therapyGoal.findMany({
+              where: {
+                therapyId: { in: therapyIds },
+                OR: [{ active: true }, { planGoals: { some: { planId: plan.id } } }],
+              },
+              select: { id: true, therapyId: true, title: true, active: true },
+            })
+          : [];
+
+        const reviewed = reviewPlanSave(
+          submitted,
+          plan.sessions.map((session) => ({
+            id: session.id,
+            therapyId: session.therapyId,
+            placedGoalIds: session.goals.flatMap((goal) => (goal.goalId ? [goal.goalId] : [])),
+          })),
+          pairings,
+          library,
+        );
+        if (reviewed.error) {
+          return { error: reviewed.error };
+        }
+
+        const existing = plan.sessions.flatMap((session) =>
+          session.goals.map((goal) => ({ ...goal, sessionId: session.id })),
+        );
+        const keptCatalogue = new Set(
+          reviewed.updates.flatMap((update) => update.goals.flatMap((goal) => (goal.goalId ? [goal.goalId] : []))),
+        );
+        const removed = existing.filter((goal) => goal.goalId !== null && !keptCatalogue.has(goal.goalId));
+        const added: string[] = [];
+        const removedTitles = removed.map((goal) => goal.title);
+        const toDelete = new Set(removed.map((goal) => goal.id));
+
+        for (const update of reviewed.updates) {
+          await tx.planSession.update({ where: { id: update.id }, data: { therapistId: update.therapistId } });
+          const unmatchedCustom = existing.filter(
+            (goal) => goal.sessionId === update.id && goal.goalId === null && !toDelete.has(goal.id),
+          );
+          let order = 0;
+          for (const goal of update.goals) {
+            order += 10;
+            if (goal.goalId) {
+              const row = existing.find((candidate) => candidate.goalId === goal.goalId);
+              if (row) {
+                await tx.planSessionGoal.update({
+                  where: { id: row.id },
+                  data: { sessionId: update.id, sortOrder: order },
+                });
+              } else {
+                await tx.planSessionGoal.create({
+                  data: {
+                    planId: plan.id,
+                    sessionId: update.id,
+                    goalId: goal.goalId,
+                    title: goal.title,
+                    sortOrder: order,
+                    baselinePercent: 0,
+                  },
+                });
+                added.push(goal.title);
+              }
+            } else {
+              const index = unmatchedCustom.findIndex((row) => row.title === goal.title);
+              if (index >= 0) {
+                const [row] = unmatchedCustom.splice(index, 1);
+                await tx.planSessionGoal.update({ where: { id: row.id }, data: { sortOrder: order } });
+              } else {
+                await tx.planSessionGoal.create({
+                  data: {
+                    planId: plan.id,
+                    sessionId: update.id,
+                    goalId: null,
+                    title: goal.title,
+                    sortOrder: order,
+                    baselinePercent: 0,
+                  },
+                });
+                added.push(goal.title);
+              }
+            }
+          }
+          for (const row of unmatchedCustom) {
+            toDelete.add(row.id);
+            removedTitles.push(row.title);
+          }
+        }
+
+        if (toDelete.size > 0) {
+          await tx.planSessionGoal.deleteMany({ where: { id: { in: [...toDelete] } } });
+        }
+        if (added.length > 0 || removedTitles.length > 0) {
+          await writeAudit(tx, {
+            actorId: user.id,
+            action: "plan.goals.change",
+            entityType: "MonthlyPlan",
+            entityId: plan.id,
+            childId: plan.childId,
+            after: { added: added.join(" | "), removed: removedTitles.join(" | ") },
+          });
+        }
+        return { notice: "Goals saved." };
+      }, SERIALIZABLE),
+    "The plan has changed. Reload the page and try again.",
+  );
+}
