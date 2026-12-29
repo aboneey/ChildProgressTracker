@@ -993,19 +993,6 @@ details .form {
   background: var(--color-slate-100);
 }
 
-/* Footer disclaimer on every page. */
-.disclaimer {
-  padding: 16px 20px;
-  border-top: 1px solid var(--line);
-  color: var(--color-slate-600);
-  font-size: 0.8125rem;
-  text-align: center;
-}
-
-.disclaimer p {
-  margin: 0;
-}
-
 /* ==========================================================================
    Top navigation (desktop) and the greyed-out "later" items.
    ========================================================================== */
@@ -1655,20 +1642,15 @@ details .form {
   white-space: normal;
 }
 
-/* Overall average and goals achieved: one pale blue card with a divider, as in the tracking mockup. */
+/* Overall average and goals achieved: two tiles that together are as wide as the goal cards below them. */
 .plan-summary {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  max-width: 30rem;
-  padding: 12px 16px;
-  border: 1px solid var(--color-primary-soft-border);
-  border-radius: var(--radius-md);
-  background: var(--color-primary-50);
+  gap: 12px;
 }
 
-.plan-summary > div + div {
-  padding-left: 16px;
-  border-left: 1px solid var(--color-primary-soft-border);
+.plan-summary .kpi-card {
+  padding: 12px 16px;
 }
 
 /* The mockup's brighter green. Large bold text needs 3:1 on this background, and it has 3.03:1. */
@@ -1681,4 +1663,28 @@ details .form {
   border-color: var(--color-primary-600);
   background: var(--color-primary-50);
   color: var(--color-primary-700);
+}
+
+/* A saved note shows as text; the field opens from the button beside the last saved time. */
+.goal-note {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.goal-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.goal-foot .hint {
+  margin: 0;
+}
+
+.goal-foot .button {
+  min-height: 44px;
+  padding: 0 12px;
 }

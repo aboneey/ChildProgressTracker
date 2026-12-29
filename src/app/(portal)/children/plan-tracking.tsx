@@ -48,6 +48,8 @@ export function PlanTracking({
   sessions: TrackedSession[];
 }) {
   const [active, setActive] = useState(0);
+  // The goals whose note field was opened. It is closed at first, so the goals stay short.
+  const [openNotes, setOpenNotes] = useState<Record<string, boolean>>({});
   const [states, setStates] = useState<Record<string, GoalState>>(() =>
     Object.fromEntries(
       sessions.flatMap((session) =>
@@ -94,14 +96,23 @@ export function PlanTracking({
     void save(goal, recordedPercent(stepPercent(shown, delta), goal.baselinePercent), state?.note ?? "");
   }
 
+  // Leaving the field saves the note, so closing it only has to save when that save was refused.
+  function toggleNote(goal: TrackedGoal, open: boolean) {
+    const state = states[goal.id];
+    if (open && state && state.note !== state.savedNote && !state.saving) {
+      void save(goal, state.percent, state.note);
+    }
+    setOpenNotes((current) => ({ ...current, [goal.id]: !open }));
+  }
+
   return (
     <div className="stack">
       <div className="plan-summary">
-        <div>
+        <div className="kpi-card">
           <p className="kpi-label">Overall avg</p>
           <p className="kpi-value kpi-value--primary">{summary.average === null ? "Not yet reported" : `${summary.average}%`}</p>
         </div>
-        <div>
+        <div className="kpi-card">
           <p className="kpi-label">Goals achieved</p>
           <p className="kpi-value kpi-value--success">
             {summary.achieved} / {summary.total}
@@ -134,6 +145,9 @@ export function PlanTracking({
             const state = states[goal.id];
             const shown = state?.percent ?? goal.baselinePercent;
             const status = goalStatusFor(state?.percent ?? null, thresholds);
+            // A note that is not saved yet stays open, so a refused save never hides what was typed.
+            const noteOpen = Boolean(openNotes[goal.id]) || (state?.note ?? "") !== (state?.savedNote ?? "");
+            const noteAction = noteOpen ? "Done" : state?.savedNote ? "Edit note" : "Add note";
             return (
               <article key={goal.id} className="panel form">
                 <div className="goal-head">
@@ -179,34 +193,52 @@ export function PlanTracking({
                     </button>
                   </div>
                 </div>
-                <label>
-                  Specialist note
-                  <textarea
-                    rows={2}
-                    maxLength={1000}
-                    value={state?.note ?? ""}
-                    onChange={(event) =>
-                      setStates((current) => ({
-                        ...current,
-                        [goal.id]: { ...current[goal.id], note: event.target.value },
-                      }))
-                    }
-                    onBlur={() => {
-                      if (state && state.note !== state.savedNote) {
-                        void save(goal, state.percent, state.note);
+                {noteOpen ? (
+                  <label>
+                    Specialist note
+                    <textarea
+                      rows={2}
+                      maxLength={1000}
+                      autoFocus
+                      value={state?.note ?? ""}
+                      onChange={(event) =>
+                        setStates((current) => ({
+                          ...current,
+                          [goal.id]: { ...current[goal.id], note: event.target.value },
+                        }))
                       }
-                    }}
-                  />
-                </label>
-                <p className="hint" aria-live="polite">
-                  {state?.saving
-                    ? "Saving…"
-                    : state?.error
-                      ? ""
-                      : state?.savedAt
-                        ? `Last saved: ${state.savedAt}`
-                        : "Not saved yet"}
-                </p>
+                      onBlur={() => {
+                        if (state && state.note !== state.savedNote) {
+                          void save(goal, state.percent, state.note);
+                        }
+                      }}
+                    />
+                  </label>
+                ) : state?.savedNote ? (
+                  <p className="goal-note">
+                    <strong>Note:</strong> {state.savedNote}
+                  </p>
+                ) : null}
+                <div className="goal-foot">
+                  <p className="hint" aria-live="polite">
+                    {state?.saving
+                      ? "Saving…"
+                      : state?.error
+                        ? ""
+                        : state?.savedAt
+                          ? `Last saved: ${state.savedAt}`
+                          : "Not saved yet"}
+                  </p>
+                  <button
+                    type="button"
+                    className="button secondary"
+                    aria-expanded={noteOpen}
+                    aria-label={`${noteAction} for ${goal.title}`}
+                    onClick={() => toggleNote(goal, noteOpen)}
+                  >
+                    {noteAction}
+                  </button>
+                </div>
                 {state?.error ? (
                   <p className="error" role="alert">
                     {state.error}

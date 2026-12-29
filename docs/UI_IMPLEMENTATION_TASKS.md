@@ -39,7 +39,7 @@ The mockups change the app's look and its specialist workflow:
 | Child page (`/children/[id]`) | Facts panel and edit form | Workspace header (name, admission no., age, branch and status badges) and four tabs |
 | Plan page (`/children/[id]/plan`) | Sessions with therapist, focus and goals | Restyled plan with status, progress %, catalogue and custom goal badges, "+ Add Goal" |
 | Admin screens | Branches, Diagnoses, Therapies, Users, Goals | Restyle to tokens; group under "Center & Branch Admin" |
-| Footer | None | Disclaimer line on all pages: informational only, consult a professional, AI may make mistakes |
+| Footer | None | None. The mockups show a disclaimer line, but it is not required (29 Dec 2026) |
 | Proforma fields | Not in the schema: father, mother, contact, address, UDID, diagnoses, "Others" text | Required on the intake screen |
 | Plan status | Not in the schema | Draft (Setup), Active (%), Rollover Due, Paused |
 | Therapist branch | Not in the schema (users have no branch) | Settings filters therapists to the child's branch |
@@ -79,7 +79,6 @@ The mockups change the app's look and its specialist workflow:
 | Checkbox chip group | Diagnoses (intake), services | One component for both |
 | Service card with therapist select | Settings | Enrolled cards blue; not-enrolled greyed |
 | Progress track (10% steps) | Plan | `progress-track` and fills from the theme |
-| Disclaimer footer | All pages | Static text |
 
 ### 3.3 Contrast check (computed from the theme tokens)
 
@@ -228,7 +227,7 @@ Sizes are for one developer: **S** ≤ 0.5 day, **M** 1–2 days, **L** 3+ days.
 | Desktop table text | 12px | 15px | Readability; the theme's 12px is for dense desktop only |
 | Confirm buttons | success-600 (3.30:1 with white) | success-700 (5.02:1) | Fails AA for button text |
 
-**Files:** `src/styles/evolution-cdc-theme.css` (copy of the theme, loaded first), `src/app/globals.css` (palette mapped to tokens), `src/components/shell/` (status helpers, `StatusPill`, `KpiCard`, `ProgressTrack`, `ChipGroup`, `UserMenu`, `Disclaimer`). `UserMenu` is built but not yet in the top bar; U7 connects it. `ChipGroup` is used by U17. `Disclaimer` is in every page.
+**Files:** `src/styles/evolution-cdc-theme.css` (copy of the theme, loaded first), `src/app/globals.css` (palette mapped to tokens), `src/components/shell/` (status helpers, `StatusPill`, `KpiCard`, `ProgressTrack`, `ChipGroup`, `UserMenu`). `UserMenu` is built but not yet in the top bar; U7 connects it. `ChipGroup` is used by U17. The `Disclaimer` footer was built, then removed as not required.
 
 **Maintenance:** the copy in `src/styles/` is what the app loads. `docs/evolution_cdc_theme.css` is the source copy. If the theme changes, update both (or delete the docs copy once the design team confirms the app copy is the master).
 
@@ -240,7 +239,7 @@ Sizes are for one developer: **S** ≤ 0.5 day, **M** 1–2 days, **L** 3+ days.
 | ✅ U1 | Add the theme tokens as a layer (`src/styles/evolution-cdc-theme.css`, imported in the root layout). Map the variables in §3.1 and remove the cream palette | M | — |
 | ✅ U2 | Font, radius and density: Helvetica stack; desktop table text 12–13px; phone inputs 16px; keep 44px touch targets on phones | S | U1 |
 | ✅ U3 | Contrast: success-700 for white-text buttons, slate-600 for muted labels; unit test that computes the §3.3 ratios from the token file | S | U1 |
-| ✅ U4 | Shared components from §3.2: top bar, user menu, KPI card, status pill, chip group, progress track, disclaimer footer | L | U1 |
+| ✅ U4 | Shared components from §3.2: top bar, user menu, KPI card, status pill, chip group, progress track | L | U1 |
 
 ### U-B Shell and navigation
 
@@ -288,7 +287,7 @@ Sizes are for one developer: **S** ≤ 0.5 day, **M** 1–2 days, **L** 3+ days.
 
 **Setup screen (step 3a) built:** a draft plan opens the setup view at `/children/[id]/plans/[month]`, with one tab per enrolled service. Goals are grouped by service, as the goal list is; the mockup's category headings are not used, because goals have no categories. Each tab shows the service's catalogue (searchable, "+ Add" and "✓ Added"), the goals chosen for the month (Catalog or Custom, baseline 0%, Remove), and a custom-goal box. It saves through the existing `savePlan` rules. The focus note was removed (migration `20261231090000_remove_plan_focus`; no session had a focus note when it was dropped). Activation needs a therapist for every enrolled service (kept from the approval rule, so D8 applies to creating the plan only). The setup screen lists the services without a therapist as you change choices, and Activate refuses with a message that names them; checked by a database run of both outcomes. Checked by a server render and 546 automated tests.
 
-**Tracking view (plan step 3) built:** an active plan at `/children/[id]/plans/[month]` shows the tracking view. Per goal: the percent in 10% steps, a status derived from it (thresholds from the setting), a specialist note, and a progress bar. Each change is saved as it is made, one audit entry (`plan.progress`) per change, and only when the value changed. The overall average and goals-achieved count update on screen. Goals can be added or removed until the month is locked, through "+ Add / Remove Goals" (`saveActiveGoals`), which keeps every goal that stays, with its progress. A paused plan is read-only. Only the child's specialist records progress. Verified by 562 automated tests, a database run covering saves, refusals, audit entries and kept progress, and a server render. Not yet clicked through in a browser.
+**Tracking view (plan step 3) built:** an active plan at `/children/[id]/plans/[month]` shows the tracking view. Per goal: the percent in 10% steps, a status derived from it (thresholds from the setting), a specialist note (closed until "Add note" is pressed; a saved note shows as text), and a progress bar. Each change is saved as it is made, one audit entry (`plan.progress`) per change, and only when the value changed. The overall average and goals-achieved count update on screen. Goals can be added or removed until the month is locked, through "+ Add / Remove Goals" (`saveActiveGoals`), which keeps every goal that stays, with its progress. A paused plan is read-only. Only the child's specialist records progress. Verified by 562 automated tests, a database run covering saves, refusals, audit entries and kept progress, and a server render. Not yet clicked through in a browser.
 
 **Month-end rollover (plan step 4) built:** "Finalise month and roll over" on an active plan opens the review at `/children/[id]/plans/[month]/rollover`. Goals below the Achieved threshold carry forward, with the month's percent as the new baseline. Achieved goals graduate unless kept. A goal with no reported progress carries forward with the baseline it had, and the review warns about it. For each graduated catalogue goal, the next active goal in that service's catalogue order is suggested and ticked, as in the mockup; the order of the admin goal list therefore matters. Confirming locks the month (`LOCKED`, migration `20270101090000_plan_lock`) and opens the next month as a draft, in one transaction. An existing draft keeps its goals and the carried goals are added; an activated next month is left alone; an inactive child's month is only locked. A paused plan must be resumed first, and a blank plan cannot be created while an earlier month is unfinalised. A locked month cannot be reopened. Also fixed: saving a draft keeps goal baselines; plan save, activate, pause, resume and lock are audited; a service added on the proforma reaches this month's and later open plans the next time the proforma is saved. Verified by 575 automated tests, a production build, checks against Postgres 16 (including saves racing a lock), and a click-through in Chromium at desktop width.
 
