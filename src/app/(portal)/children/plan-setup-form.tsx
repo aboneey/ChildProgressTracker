@@ -18,6 +18,8 @@ export type SetupSession = {
   catalogue: SetupGoal[];
   placedGoalIds: string[];
   typedGoals: string[];
+  /** Where the goals already in the plan start, by catalogue goal id or by typed title. */
+  baselines: Record<string, number>;
 };
 
 function linesOf(text: string): string[] {
@@ -214,7 +216,7 @@ export function PlanSetupForm({
                         <span>
                           {goal.title} <StatusPill variant="catalog">Catalog</StatusPill>
                         </span>
-                        <span className="hint">Baseline 0% · 10% steps</span>
+                        <span className="hint">Baseline {session.baselines[goal.id] ?? 0}% · 10% steps</span>
                         <button type="button" className="button secondary" onClick={() => toggle(session.sessionId, goal.id)}>
                           Remove
                         </button>
@@ -225,7 +227,7 @@ export function PlanSetupForm({
                         <span>
                           {title} <StatusPill variant="custom">Custom</StatusPill>
                         </span>
-                        <span className="hint">Baseline 0% · 10% steps</span>
+                        <span className="hint">Baseline {session.baselines[title] ?? 0}% · 10% steps</span>
                         <button
                           type="button"
                           className="button secondary"
@@ -248,7 +250,7 @@ export function PlanSetupForm({
       <div className="intake-footer">
         <p className="intake-summary" aria-live="polite">
           {heading} • {sessions.length} {sessions.length === 1 ? "service" : "services"} • {totalGoals}{" "}
-          {totalGoals === 1 ? "goal" : "goals"} (0% baseline)
+          {totalGoals === 1 ? "goal" : "goals"}
         </p>
         <div className="row-actions">
           <button className="button secondary" type="submit">

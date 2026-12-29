@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ManageStatus } from "@/components/admin/manage-table";
 import { ChildWorkspaceHeader } from "@/components/shell/workspace-header";
@@ -14,6 +15,7 @@ import { readProgressThresholds } from "@/server/plans/progress-config";
 import { approvePlan, createPlan, pausePlan, resumePlan } from "@/server/plans/actions";
 import { PlanSetupForm, type SetupSession } from "../../../plan-setup-form";
 import { PlanTracking, type TrackedSession } from "../../../plan-tracking";
+import { PlanReadOnly } from "../../../plan-read-only";
 import { PlanMonthSelect } from "../../../plan-month-select";
 import { PlanGoalsPanel } from "../../../plan-goals-panel";
 
@@ -92,6 +94,9 @@ export default async function TherapyPlanPage({
             .map((goal) => ({ id: goal.id, title: goal.title, active: goal.active })),
           placedGoalIds: session.goals.flatMap((goal) => (goal.goalId ? [goal.goalId] : [])),
           typedGoals: session.goals.filter((goal) => goal.goalId === null).map((goal) => goal.title),
+          baselines: Object.fromEntries(
+            session.goals.map((goal) => [goal.goalId ?? goal.title, goal.baselinePercent]),
+          ),
         };
       })
     : [];
@@ -137,6 +142,7 @@ export default async function TherapyPlanPage({
           {plan?.status === "DRAFT" ? <StatusPill variant="draft">Draft (setup)</StatusPill> : null}
           {plan?.status === "ACTIVE" ? <StatusPill variant="active">Active</StatusPill> : null}
           {plan?.status === "PAUSED" ? <StatusPill variant="paused">Paused</StatusPill> : null}
+          {plan?.status === "LOCKED" ? <StatusPill variant="inactive">Locked</StatusPill> : null}
           {plan?.status === "DRAFT" ? (
             <form action={approvePlan}>
               <input type="hidden" name="planId" value={plan.id} />
@@ -181,40 +187,31 @@ export default async function TherapyPlanPage({
           <PlanGoalsPanel
             summary={`${heading} • ${setupSessions.length} ${setupSessions.length === 1 ? "service" : "services"} • ${trackedSessions.reduce((sum, session) => sum + session.goals.length, 0)} goals`}
             footerActions={
-              <form action={pausePlan}>
-                <input type="hidden" name="planId" value={plan.id} />
-                <button className="button secondary" type="submit">
-                  Pause plan
-                </button>
-              </form>
+              <>
+                <form action={pausePlan}>
+                  <input type="hidden" name="planId" value={plan.id} />
+                  <button className="button secondary" type="submit">
+                    Pause plan
+                  </button>
+                </form>
+                {monthStart <= currentMonth ? (
+                  <Link className="button" href={`/children/${encodeURIComponent(child.id)}/plans/${month}/rollover`}>
+                    Finalise month and roll over
+                  </Link>
+                ) : null}
+              </>
             }
             editor={<PlanSetupForm mode="active" planId={plan.id} heading={heading} sessions={setupSessions} />}
           />
         </div>
       ) : (
         <div className="stack">
-          <p className="hint">This plan is paused. Progress and goals cannot be changed until it is resumed.</p>
-          {plan.sessions.map((session) => {
-            const therapist = pairings.find((pairing) => pairing.userId === session.therapistId)?.user.name;
-            return (
-              <section className="panel" key={session.id}>
-                <h2>{session.therapy.name}</h2>
-                <p>Therapist: {session.therapistId ? (therapist ?? "Assigned") : "Not chosen"}</p>
-                {session.goals.length === 0 ? (
-                  <p className="hint">No goals placed.</p>
-                ) : (
-                  <ul>
-                    {session.goals.map((goal) => (
-                      <li key={goal.id}>
-                        {goal.title}
-                        {goal.progressPercent === null ? " · not reported" : ` · ${goal.progressPercent}%`}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            );
-          })}
+          <p className="hint">
+            {plan.status === "LOCKED"
+              ? `${heading} is locked. It is kept as a record and cannot be changed.`
+              : "This plan is paused. Progress and goals cannot be changed until it is resumed."}
+          </p>
+          <PlanReadOnly sessions={trackedSessions} thresholds={thresholds} />
         </div>
       )}
     </div>

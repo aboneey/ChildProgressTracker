@@ -6,6 +6,7 @@ import { requireRole } from "@/server/auth/guards";
 import { writeAudit } from "@/server/audit/log";
 import { reviewPlanEditable, reviewPlanTransition, type PlanAction } from "./states";
 import { calendarDate } from "@/server/children/profile";
+import { goalKey } from "@/server/goals/rules";
 import { finishWrite, formText, SERIALIZABLE, type WriteResult } from "@/server/catalogues/flow";
 import {
   monthLabel,
@@ -59,6 +60,17 @@ export async function createPlan(formData: FormData): Promise<void> {
         });
         if (existing) {
           return { notice: `The plan for ${monthLabel(monthStart)} is already open.` };
+        }
+        // A month that was never finalised comes first: rollover opens this month with its goals carried forward.
+        const unfinished = await tx.monthlyPlan.findFirst({
+          where: { childId, month: { lt: month }, status: { in: ["ACTIVE", "PAUSED"] } },
+          orderBy: { month: "desc" },
+          select: { month: true },
+        });
+        if (unfinished) {
+          return {
+            error: `Finalise ${monthLabel(unfinished.month.toISOString().slice(0, 10))} first. That opens this month with its goals carried forward.`,
+          };
         }
         if (child.therapies.length === 0) {
           return { error: "Enrol the child for at least one therapy before creating a plan." };
@@ -141,7 +153,7 @@ export async function savePlan(formData: FormData): Promise<void> {
               select: {
                 id: true,
                 therapyId: true,
-                goals: { select: { goalId: true } },
+                goals: { select: { goalId: true, title: true, baselinePercent: true } },
               },
             },
           },
@@ -183,6 +195,17 @@ export async function savePlan(formData: FormData): Promise<void> {
           return { error: reviewed.error };
         }
 
+        // Goals are written again below, so the baselines carried in by rollover are looked up first.
+        const before = plan.sessions.flatMap((session) =>
+          session.goals.map((goal) => ({ ...goal, sessionId: session.id })),
+        );
+        const baselineOf = (sessionId: string, goal: { goalId: string | null; title: string }): number =>
+          before.find((row) =>
+            goal.goalId
+              ? row.goalId === goal.goalId
+              : row.goalId === null && row.sessionId === sessionId && goalKey(row.title) === goalKey(goal.title),
+          )?.baselinePercent ?? 0;
+
         // Clear every goal in the plan first, so a goal can move between sessions in one save.
         await tx.planSessionGoal.deleteMany({ where: { planId: plan.id } });
         for (const update of reviewed.updates) {
@@ -197,11 +220,21 @@ export async function savePlan(formData: FormData): Promise<void> {
                 sessionId: update.id,
                 goalId: goal.goalId,
                 title: goal.title,
+                baselinePercent: baselineOf(update.id, goal),
                 sortOrder: (index + 1) * 10,
               })),
             });
           }
         }
+        await writeAudit(tx, {
+          actorId: user.id,
+          action: "plan.save",
+          entityType: "MonthlyPlan",
+          entityId: plan.id,
+          childId: plan.childId,
+          before: { goals: before.map((goal) => goal.title).join(" | ") },
+          after: { goals: reviewed.updates.flatMap((update) => update.goals.map((goal) => goal.title)).join(" | ") },
+        });
         return { notice: "Plan saved." };
       }, SERIALIZABLE),
     "The plan has changed. Reload the page and try again.",
@@ -212,6 +245,12 @@ const PLAN_MESSAGES: Record<PlanAction, string> = {
   approve: "Plan activated for the month.",
   pause: "Plan paused. No new plan opens while it is paused.",
   resume: "Plan resumed.",
+};
+
+const AUDIT_ACTIONS: Record<PlanAction, string> = {
+  approve: "plan.activate",
+  pause: "plan.pause",
+  resume: "plan.resume",
 };
 
 // Only the child's own specialist can change a plan's status. Ownership is checked again inside the
@@ -236,6 +275,7 @@ async function changePlanStatus(specialistId: string, formData: FormData, action
           where: { id: planId },
           select: {
             status: true,
+            childId: true,
             child: { select: { specialistId: true } },
             sessions: { select: { therapistId: true, therapy: { select: { name: true } } } },
           },
@@ -256,6 +296,15 @@ async function changePlanStatus(specialistId: string, formData: FormData, action
             action === "approve"
               ? { status: transition.next, approvedById: specialistId, approvedAt: new Date() }
               : { status: transition.next },
+        });
+        await writeAudit(tx, {
+          actorId: specialistId,
+          action: AUDIT_ACTIONS[action],
+          entityType: "MonthlyPlan",
+          entityId: planId,
+          childId: plan.childId,
+          before: { status: plan.status },
+          after: { status: transition.next },
         });
         return { notice: PLAN_MESSAGES[action] };
       }, SERIALIZABLE),

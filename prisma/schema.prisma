@@ -40,6 +40,7 @@ model User {
   branchId              String?
   branch                Branch?            @relation(fields: [branchId], references: [id], onDelete: Restrict)
   approvedPlans         MonthlyPlan[]      @relation("PlanApprovedBy")
+  lockedPlans           MonthlyPlan[]      @relation("PlanLockedBy")
   diagnosisAdds         ChildDiagnosis[]   @relation("DiagnosisAddedBy")
   auditEntries          AuditLog[]         @relation("AuditActor")
   progressReports       PlanSessionGoal[]  @relation("ProgressReportedBy")
@@ -197,15 +198,20 @@ model MonthlyPlan {
   approvedById String?
   approvedBy   User?             @relation("PlanApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
   approvedAt   DateTime?
+  lockedById   String?
+  lockedBy     User?             @relation("PlanLockedBy", fields: [lockedById], references: [id], onDelete: Restrict)
+  lockedAt     DateTime?
 
   @@unique([childId, month])
 }
 
 /// DRAFT: being prepared. ACTIVE: approved for the month. PAUSED: set by the specialist; no new plan opens while paused.
+/// LOCKED: finished at month-end rollover; read-only.
 enum PlanStatus {
   DRAFT
   ACTIVE
   PAUSED
+  LOCKED
 }
 
 /// One therapy within a monthly plan, with the therapist who will deliver it and the focus for

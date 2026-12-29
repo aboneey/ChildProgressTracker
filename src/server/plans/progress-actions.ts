@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { writeAudit } from "@/server/audit/log";
 import { requireRole } from "@/server/auth/guards";
 import { isProgressStep } from "./progress";
+import { LOCKED_MESSAGE } from "./states";
 
 // Recording progress on an active plan. Each change is saved as it is made (autosave), and each save writes one
 // audit entry. Only the child's own specialist records progress, and only while the plan is active.
@@ -29,6 +30,11 @@ export async function saveGoalProgress(
   }
 
   return prisma.$transaction(async (tx): Promise<ProgressSave> => {
+    // Takes the plan's row first, so a save and a rollover of the same plan run one after the other.
+    await tx.monthlyPlan.updateMany({
+      where: { planGoals: { some: { id: planGoalId } }, child: { specialistId: user.id } },
+      data: { updatedAt: new Date() },
+    });
     const goal = await tx.planSessionGoal.findUnique({
       where: { id: planGoalId },
       select: {
@@ -45,7 +51,9 @@ export async function saveGoalProgress(
     }
     if (goal.plan.status !== "ACTIVE") {
       return refuse(
-        goal.plan.status === "PAUSED"
+        goal.plan.status === "LOCKED"
+          ? LOCKED_MESSAGE
+          : goal.plan.status === "PAUSED"
           ? "This plan is paused. Progress can be recorded again once it is resumed."
           : "Activate the plan before recording progress.",
       );

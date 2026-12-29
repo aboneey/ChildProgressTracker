@@ -120,7 +120,13 @@ export async function saveIntake(_prev: IntakeFormState, formData: FormData): Pr
     }
     try {
       const result = await prisma.$transaction((tx) =>
-        writeIntake(tx, { actorId: user.id, mode, childId: row ? id : null, value: review.value }),
+        writeIntake(tx, {
+          actorId: user.id,
+          mode,
+          childId: row ? id : null,
+          value: review.value,
+          currentMonth: `${today.slice(0, 7)}-01`,
+        }),
       );
       if (result.error) {
         return fail(result.error, review.warnings);

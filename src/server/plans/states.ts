@@ -4,13 +4,14 @@
 //   DRAFT   being prepared; not approved for the month
 //   ACTIVE  approved for the month
 //   PAUSED  set by the child's specialist; no new plan opens while paused
+//   LOCKED  finished at month-end rollover; read-only
 //
 // "Rollover due" is not stored. It is derived: the child is active, has no plan this month, and had
 // an approved or paused plan last month.
 
-export type PlanState = "DRAFT" | "ACTIVE" | "PAUSED";
+export type PlanState = "DRAFT" | "ACTIVE" | "PAUSED" | "LOCKED";
 
-export type DirectoryState = "inactive" | "draft" | "active" | "paused" | "rollover-due" | "none";
+export type DirectoryState = "inactive" | "draft" | "active" | "paused" | "locked" | "rollover-due" | "none";
 export type DirectoryAction = "view-profile" | "setup-plan" | "open-plan" | "review";
 
 export function directoryState(input: {
@@ -28,6 +29,8 @@ export function directoryState(input: {
       return "paused";
     case "DRAFT":
       return "draft";
+    case "LOCKED":
+      return "locked";
     case null:
       return input.previousPlan === "ACTIVE" || input.previousPlan === "PAUSED" ? "rollover-due" : "none";
   }
@@ -44,6 +47,7 @@ export function directoryAction(state: DirectoryState): DirectoryAction {
       return "setup-plan";
     case "active":
     case "paused":
+    case "locked":
       return "open-plan";
     case "rollover-due":
       return "review";
@@ -65,9 +69,14 @@ export function directoryKpis(states: readonly DirectoryState[]): {
   };
 }
 
+export const LOCKED_MESSAGE = "This month is locked, so it can no longer be changed.";
+
 // An approved plan (active or paused) is locked: its sessions, therapists and goals cannot be
 // changed. Only a draft can be edited. (Revising an approved plan is not built yet.)
 export function reviewPlanEditable(status: PlanState): string {
+  if (status === "LOCKED") {
+    return LOCKED_MESSAGE;
+  }
   return status === "DRAFT" ? "" : "This plan is approved and locked, so it cannot be changed.";
 }
 
@@ -84,6 +93,9 @@ export function reviewPlanTransition(
   servicesWithoutTherapist: readonly string[],
 ): { error: string; next: PlanState | null } {
   const refuse = (error: string) => ({ error, next: null });
+  if (current === "LOCKED") {
+    return refuse(LOCKED_MESSAGE);
+  }
   switch (action) {
     case "approve":
       if (current === "ACTIVE") {

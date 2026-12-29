@@ -3,15 +3,14 @@
 import { useState } from "react";
 import { ProgressTrack } from "@/components/shell/progress-track";
 import { StatusPill } from "@/components/shell/status-pill";
-import type { StatusVariant } from "@/components/shell/status";
 import {
   goalStatusFor,
   planProgress,
   stepPercent,
-  type GoalStatus,
   type ProgressThresholds,
 } from "@/server/plans/progress";
 import { saveGoalProgress } from "@/server/plans/progress-actions";
+import { GOAL_STATUS_LABEL, GOAL_STATUS_VARIANT } from "./goal-status";
 
 // The tracking view of an active plan (Active Monthly Tracking mockup). Each goal's percent is recorded in 10%
 // steps with a note. Every change is saved as it is made. The status comes from the percent, and the plan's
@@ -34,24 +33,6 @@ type GoalState = {
   savedAt: string;
   saving: boolean;
   error: string;
-};
-
-const STATUS_LABEL: Record<GoalStatus, string> = {
-  ACHIEVED: "Achieved",
-  IN_PROGRESS: "In Progress",
-  WITH_SUPPORT: "With Support",
-};
-
-const STATUS_VARIANT: Record<GoalStatus, StatusVariant> = {
-  ACHIEVED: "achieved",
-  IN_PROGRESS: "in-progress",
-  WITH_SUPPORT: "with-support",
-};
-
-const TRACK_VARIANT: Record<GoalStatus, "achieved" | "in-progress" | "with-support"> = {
-  ACHIEVED: "achieved",
-  IN_PROGRESS: "in-progress",
-  WITH_SUPPORT: "with-support",
 };
 
 function clock(iso: string): string {
@@ -163,7 +144,7 @@ export function PlanTracking({
                     <span className="hint">Baseline: {goal.baselinePercent}%</span>
                   </h3>
                   {status ? (
-                    <StatusPill variant={STATUS_VARIANT[status]}>Status: {STATUS_LABEL[status]}</StatusPill>
+                    <StatusPill variant={GOAL_STATUS_VARIANT[status]}>Status: {GOAL_STATUS_LABEL[status]}</StatusPill>
                   ) : (
                     <StatusPill variant="inactive">Not reported</StatusPill>
                   )}
@@ -173,7 +154,7 @@ export function PlanTracking({
                   <div className="goal-progress-track">
                     <ProgressTrack
                       percent={shown}
-                      variant={status ? TRACK_VARIANT[status] : "in-progress"}
+                      variant={status ? GOAL_STATUS_VARIANT[status] : "in-progress"}
                       label={`Progress for ${goal.title}`}
                     />
                   </div>

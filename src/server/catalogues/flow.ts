@@ -34,27 +34,29 @@ function isKnownError(error: unknown, code: string): boolean {
 // Runs one write and redirects back to the list with the outcome. redirect() works by
 // throwing, so it is called outside the try block.
 export async function finishWrite(
-  basePath: string,
+  base: string | (() => string),
   work: () => Promise<WriteResult>,
   duplicateMessage: string,
 ): Promise<never> {
+  // A function is read after the write, for an action whose destination depends on the outcome.
+  const pathNow = () => (typeof base === "string" ? base : base());
   let result: WriteResult;
   try {
     result = await work();
   } catch (error) {
     if (isKnownError(error, "P2002")) {
-      redirect(messagePath(basePath, "error", duplicateMessage));
+      redirect(messagePath(pathNow(), "error", duplicateMessage));
     }
     if (isKnownError(error, "P2003")) {
-      redirect(messagePath(basePath, "error", IN_USE_MESSAGE));
+      redirect(messagePath(pathNow(), "error", IN_USE_MESSAGE));
     }
     if (isKnownError(error, "P2034")) {
-      redirect(messagePath(basePath, "error", "Someone else changed this list at the same time. Try again."));
+      redirect(messagePath(pathNow(), "error", "Someone else changed this list at the same time. Try again."));
     }
     throw error;
   }
   if ("error" in result) {
-    redirect(messagePath(basePath, "error", result.error));
+    redirect(messagePath(pathNow(), "error", result.error));
   }
-  redirect(messagePath(basePath, "notice", result.notice));
+  redirect(messagePath(pathNow(), "notice", result.notice));
 }

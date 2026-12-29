@@ -1626,3 +1626,23 @@ details .form {
   }
 }
 
+
+/* Month-end review: a choice inside a table cell, sized for touch. */
+.rollover-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.rollover-choice input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+/* The lock button names both months, so its label wraps on a phone instead of widening the page. */
+.intake-footer .row-actions .rollover-submit {
+  height: auto;
+  white-space: normal;
+}
