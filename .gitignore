@@ -1,0 +1,17 @@
+node_modules
+.next
+out
+public/sw.js
+public/sw.js.map
+public/swe-worker*
+.env
+.env*.local
+*.log
+.DS_Store
+# TypeScript's incremental build cache.
+*.tsbuildinfo
+# Browser profile and screenshots from local previews: cookies and saved logins.
+.preview/
+# Word's temporary lock files for open documents.
+~$*
+npm-debug.log*
