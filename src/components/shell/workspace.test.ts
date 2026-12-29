@@ -29,10 +29,11 @@ test("the settings step points at the settings section of the child's page", () 
   assert.equal(settings?.href, "/children/c%201/settings");
 });
 
-test("Progress Reports has no link until it is built", () => {
-  const progress = workspaceTabs("SPECIALIST", "c1", "plans").find((tab) => tab.id === "progress");
-  assert.ok(progress);
-  assert.equal(progress.href, undefined);
+test("Progress Reports opens for the child's specialist, and has no link for an administrator", () => {
+  const hrefFor = (role: "SPECIALIST" | "ADMIN") =>
+    workspaceTabs(role, "c1", "proforma").find((tab) => tab.id === "progress")?.href;
+  assert.equal(hrefFor("SPECIALIST"), "/children/c1/reports");
+  assert.equal(hrefFor("ADMIN"), undefined);
 });
 
 test("exactly the tab that matches the current page is marked current", () => {

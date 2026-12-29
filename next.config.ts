@@ -12,6 +12,8 @@ const withSerwist = withSerwistInit({
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The PDF library reads its own data files, so it is loaded from node_modules instead of being bundled.
+  serverExternalPackages: ["pdfkit"],
   async headers() {
     const securityHeaders = [
       { key: "X-Content-Type-Options", value: "nosniff" },

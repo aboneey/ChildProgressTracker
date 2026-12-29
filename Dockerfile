@@ -32,6 +32,7 @@ COPY src/server/auth/password.ts ./src/server/auth/password.ts
 COPY src/server/goals/rules.ts ./src/server/goals/rules.ts
 COPY docker/entrypoint.sh ./docker/entrypoint.sh
 COPY worker.mjs ./worker.mjs
+COPY assets ./assets
 COPY --from=build /app/.next ./.next
 COPY --from=build /app/public ./public
 COPY --from=build /app/next.config.ts ./next.config.ts

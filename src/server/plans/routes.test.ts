@@ -65,8 +65,9 @@ test("the plan heading holds the month choice and the plan's status, and the cho
   assert.match(footer, /footerActions=\{/);
   assert.match(footer, /action=\{pausePlan\}/);
   assert.doesNotMatch(heading, /action=\{pausePlan\}/, "Pause is in the footer, not the heading");
-  assert.match(monthSelect, /aria-label="Plan month"/);
-  assert.match(monthSelect, /router\.push\(`\/children\/\$\{encodeURIComponent\(childId\)\}\/plans\/\$\{event\.target\.value\}`\)/);
+  assert.match(monthSelect, /section = "plans"/);
+  assert.match(monthSelect, /"Plan month"/);
+  assert.match(monthSelect, /router\.push\(`\/children\/\$\{encodeURIComponent\(childId\)\}\/\$\{section\}\/\$\{event\.target\.value\}`\)/);
 });
 
 test("the plan screen uses the decided wording: Activate and Save Draft", () => {

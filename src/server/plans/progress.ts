@@ -8,6 +8,12 @@ export const PROGRESS_THRESHOLDS_KEY = "plan.progressThresholds";
 
 export type GoalStatus = "ACHIEVED" | "IN_PROGRESS" | "WITH_SUPPORT";
 
+export const GOAL_STATUS_LABEL: Record<GoalStatus, string> = {
+  ACHIEVED: "Achieved",
+  IN_PROGRESS: "In Progress",
+  WITH_SUPPORT: "With Support",
+};
+
 // A goal is Achieved from achievedFrom, In Progress from inProgressFrom up to achievedFrom, and With Support below.
 export type ProgressThresholds = { achievedFrom: number; inProgressFrom: number };
 

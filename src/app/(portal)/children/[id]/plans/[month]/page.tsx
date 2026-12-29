@@ -225,6 +225,13 @@ export default async function TherapyPlanPage({
               : "This plan is paused. Progress and goals cannot be changed until it is resumed."}
           </p>
           <PlanReadOnly sessions={trackedSessions} thresholds={thresholds} />
+          {plan.status === "LOCKED" ? (
+            <div className="row-actions">
+              <Link className="button" href={`/children/${encodeURIComponent(child.id)}/reports/${month}`}>
+                Open the progress report
+              </Link>
+            </div>
+          ) : null}
         </div>
       )}
     </div>

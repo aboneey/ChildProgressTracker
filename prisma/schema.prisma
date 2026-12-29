@@ -41,6 +41,8 @@ model User {
   branch                Branch?            @relation(fields: [branchId], references: [id], onDelete: Restrict)
   approvedPlans         MonthlyPlan[]      @relation("PlanApprovedBy")
   lockedPlans           MonthlyPlan[]      @relation("PlanLockedBy")
+  createdReports        ProgressReport[]   @relation("ReportCreatedBy")
+  approvedReports       ProgressReport[]   @relation("ReportApprovedBy")
   diagnosisAdds         ChildDiagnosis[]   @relation("DiagnosisAddedBy")
   auditEntries          AuditLog[]         @relation("AuditActor")
   progressReports       PlanSessionGoal[]  @relation("ProgressReportedBy")
@@ -201,6 +203,7 @@ model MonthlyPlan {
   lockedById   String?
   lockedBy     User?             @relation("PlanLockedBy", fields: [lockedById], references: [id], onDelete: Restrict)
   lockedAt     DateTime?
+  reports      ProgressReport[]
 
   @@unique([childId, month])
 }
@@ -212,6 +215,36 @@ enum PlanStatus {
   ACTIVE
   PAUSED
   LOCKED
+}
+
+enum ReportStatus {
+  DRAFT
+  APPROVED
+}
+
+/// A progress report for parents, written from a locked month. An approved report never changes (the database
+/// refuses it); a correction is a new version.
+model ProgressReport {
+  id           String       @id @default(cuid())
+  planId       String
+  plan         MonthlyPlan  @relation(fields: [planId], references: [id], onDelete: Restrict)
+  version      Int          @default(1)
+  status       ReportStatus @default(DRAFT)
+  /// The names and results the report states, copied from the locked month (reports/source.ts).
+  source       Json
+  /// The wording the specialist edits (reports/text.ts).
+  text         Json
+  /// Changes with every save, so a page that is out of date cannot overwrite newer wording.
+  revision     String
+  createdById  String
+  createdBy    User         @relation("ReportCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  approvedById String?
+  approvedBy   User?        @relation("ReportApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
+  approvedAt   DateTime?
+
+  @@unique([planId, version])
 }
 
 /// One therapy within a monthly plan, with the therapist who will deliver it and the focus for
