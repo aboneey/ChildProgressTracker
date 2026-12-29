@@ -8,6 +8,7 @@ import { writeAudit } from "@/server/audit/log";
 import { requireRole } from "@/server/auth/guards";
 import { finishWrite, formText, SERIALIZABLE, type WriteResult } from "@/server/catalogues/flow";
 import { savedTimeLabel } from "@/server/plans/progress";
+import { writeAiDraft } from "./ai";
 import { loadLockedPlan } from "./data";
 import { newRevision } from "./revision";
 import { readSource } from "./source";
@@ -93,7 +94,7 @@ export async function restartReport(formData: FormData): Promise<void> {
     }
     await tx.progressReport.update({
       where: { id: latest.id },
-      data: { source: plan.source, text: draftText(plan.source, plan.nextGoals), revision: newRevision() },
+      data: { source: plan.source, text: draftText(plan.source, plan.nextGoals), revision: newRevision(), aiModel: null },
     });
     await writeAudit(tx, {
       actorId: userId,
@@ -104,6 +105,56 @@ export async function restartReport(formData: FormData): Promise<void> {
       after: { month: plan.month, version: latest.version },
     });
     return { notice: "The draft was written again from the locked results." };
+  });
+}
+
+// Asks the AI service for the wording, for a month with no report yet or in place of a draft. The answer can take a
+// minute, so no transaction is open while waiting; the draft is replaced only if nobody changed it meanwhile.
+export async function writeReportWithAi(formData: FormData): Promise<void> {
+  const user = await requireRole(["SPECIALIST"]);
+  const planId = formText(formData, "planId");
+  const before = await loadLockedPlan(prisma, { specialistId: user.id, planId });
+  const reportBefore = before
+    ? await prisma.progressReport.findFirst({
+        where: { planId: before.id },
+        orderBy: { version: "desc" },
+        select: { status: true, revision: true },
+      })
+    : null;
+  let refusal = "";
+  if (before && before.source.summary.reported === 0) {
+    refusal = "No progress was reported this month, so there is nothing for the AI to describe.";
+  } else if (reportBefore?.status === "APPROVED") {
+    refusal = APPROVED;
+  }
+  const draft = before && refusal === "" ? await writeAiDraft(before) : null;
+
+  await changeReport(formData, async (tx, plan, latest, userId) => {
+    if (refusal !== "") {
+      return { error: refusal };
+    }
+    if (!draft || draft.text === null) {
+      return { error: draft?.error ?? NOT_FOUND };
+    }
+    if (latest?.revision !== reportBefore?.revision || latest?.status === "APPROVED") {
+      return { error: "The report was changed while the AI was writing, so the AI draft was not used. Try again." };
+    }
+    const data = { source: plan.source, text: draft.text, revision: newRevision(), aiModel: draft.model };
+    const report = latest
+      ? await tx.progressReport.update({ where: { id: latest.id }, data, select: { id: true, version: true } })
+      : await tx.progressReport.create({
+          data: { ...data, planId: plan.id, createdById: userId },
+          select: { id: true, version: true },
+        });
+    await writeAudit(tx, {
+      actorId: userId,
+      action: "report.ai",
+      entityType: "ProgressReport",
+      entityId: report.id,
+      childId: plan.childId,
+      after: { month: plan.month, version: report.version, model: draft.model },
+    });
+    return { notice: "The AI wrote this draft. Check every part before you approve it." };
   });
 }
 
@@ -121,6 +172,7 @@ export async function correctReport(formData: FormData): Promise<void> {
         source: latest.source as Prisma.InputJsonValue,
         text: latest.text as Prisma.InputJsonValue,
         revision: newRevision(),
+        aiModel: latest.aiModel,
         createdById: userId,
       },
       select: { id: true },

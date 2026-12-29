@@ -138,7 +138,7 @@ test("the report pages, the PDF and every write admit only a specialist, before 
     assert.ok(guard >= 0 && reads.length > 0 && reads.every((at) => at > guard), name);
     assert.match(text, /export const dynamic = "force-dynamic"/, name);
   }
-  assert.equal(actions.match(/await requireRole\(\["SPECIALIST"\]\)/g)?.length, 2);
+  assert.equal(actions.match(/await requireRole\(\["SPECIALIST"\]\)/g)?.length, 3);
   for (const name of ["createReport", "restartReport", "correctReport"]) {
     assert.match(actions, new RegExp(`export async function ${name}\\(formData: FormData\\): Promise<void> \\{\\s*await changeReport\\(`));
   }
@@ -153,6 +153,6 @@ test("the PDF is made only for an approved report of the specialist's own child,
 });
 
 test("every report write is audited in its transaction", () => {
-  assert.equal(actions.match(/await writeAudit\(tx, \{/g)?.length, 4);
-  assert.doesNotMatch(actions, /await prisma\.progressReport\./);
+  assert.equal(actions.match(/await writeAudit\(tx, \{/g)?.length, 5);
+  assert.doesNotMatch(actions, /await prisma\.progressReport\.(create|update|updateMany|delete|deleteMany)\(/);
 });

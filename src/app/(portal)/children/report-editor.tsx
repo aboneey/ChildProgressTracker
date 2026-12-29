@@ -3,10 +3,11 @@
 import { unstable_rethrow, usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { DialogButton } from "@/components/admin/dialog";
-import { restartReport, saveReport, type ReportSave } from "@/server/reports/actions";
+import { restartReport, saveReport, writeReportWithAi, type ReportSave } from "@/server/reports/actions";
 import { newRevision } from "@/server/reports/revision";
 import type { ReportSource } from "@/server/reports/source";
 import { TEXT_MAX, type ReportText } from "@/server/reports/text";
+import { AiPrivacyNote, AiSubmitButton } from "./report-ai";
 import { ReportResults } from "./report-results";
 
 const NOT_CONFIRMED = "Your changes may not have been saved. Check your connection and try again.";
@@ -21,6 +22,7 @@ export function ReportEditor({
   source,
   notes,
   savedAt: firstSavedAt,
+  aiReady,
 }: {
   planId: string;
   reportId: string;
@@ -30,6 +32,7 @@ export function ReportEditor({
   /** The specialist's own notes, by service. Shown for reference only. */
   notes: Record<string, { title: string; note: string }[]>;
   savedAt: string;
+  aiReady: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -188,6 +191,16 @@ export function ReportEditor({
                 : `Last saved: ${savedAt}`}
         </p>
         <div className="row-actions">
+          {aiReady ? (
+            <DialogButton label="Write with AI" title="Let the AI write this draft?" disabled={busy === "approving"}>
+              <p>This replaces all the wording with a new AI draft. Your edits are lost. It can take a minute.</p>
+              <AiPrivacyNote />
+              <form action={writeReportWithAi}>
+                <input type="hidden" name="planId" value={planId} />
+                <AiSubmitButton label="Replace with an AI draft" />
+              </form>
+            </DialogButton>
+          ) : null}
           <DialogButton label="Start again" title="Write the draft again?" disabled={busy === "approving"}>
             <p>This replaces all the wording below with a new draft from the locked results. Your edits are lost.</p>
             <form action={restartReport}>

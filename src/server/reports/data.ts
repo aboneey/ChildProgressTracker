@@ -5,6 +5,7 @@ import type { Prisma } from "@prisma/client";
 import { getAppTimezone } from "@/lib/env";
 import { ageLabel, calendarDate } from "@/server/children/profile";
 import { readProgressThresholds } from "@/server/plans/progress-config";
+import type { AiContext } from "./ai-request";
 import { buildSource, type ReportSource } from "./source";
 import type { NextGoals } from "./text";
 
@@ -15,6 +16,8 @@ export type LockedPlan = {
   month: string;
   source: ReportSource;
   nextGoals: NextGoals;
+  /** What the AI request needs to decide which wording may be sent. Never sent itself. */
+  ai: AiContext;
   /** The specialist's notes of the month, by service. For the specialist only; never part of the report. */
   notes: ReadonlyMap<string, { title: string; note: string }[]>;
 };
@@ -40,6 +43,8 @@ export async function loadLockedPlan(
         select: {
           name: true,
           code: true,
+          fatherName: true,
+          motherName: true,
           dateOfBirth: true,
           branch: { select: { name: true } },
           specialist: { select: { name: true } },
@@ -52,7 +57,7 @@ export async function loadLockedPlan(
           therapy: { select: { name: true } },
           goals: {
             orderBy: { sortOrder: "asc" },
-            select: { title: true, baselinePercent: true, progressPercent: true, progressNote: true },
+            select: { goalId: true, title: true, baselinePercent: true, progressPercent: true, progressNote: true },
           },
         },
       },
@@ -66,7 +71,7 @@ export async function loadLockedPlan(
     orderBy: { month: "asc" },
     select: {
       sessions: {
-        select: { therapyId: true, goals: { orderBy: { sortOrder: "asc" }, select: { title: true } } },
+        select: { therapyId: true, goals: { orderBy: { sortOrder: "asc" }, select: { goalId: true, title: true } } },
       },
     },
   });
@@ -103,6 +108,16 @@ export async function loadLockedPlan(
     nextGoals: new Map(
       (next?.sessions ?? []).map((session) => [session.therapyId, session.goals.map((goal) => goal.title)]),
     ),
+    ai: {
+      typed: new Map(plan.sessions.map((session) => [session.therapyId, session.goals.map((goal) => goal.goalId === null)])),
+      next: new Map(
+        (next?.sessions ?? []).map((session) => [
+          session.therapyId,
+          session.goals.map((goal) => ({ title: goal.title, typed: goal.goalId === null })),
+        ]),
+      ),
+      identifiers: [plan.child.name, plan.child.fatherName ?? "", plan.child.motherName ?? "", plan.child.code],
+    },
     notes: new Map(
       plan.sessions.map((session) => [
         session.therapyId,

@@ -12,11 +12,13 @@ import { visibleChild } from "@/server/children/query";
 import { savedTimeLabel } from "@/server/plans/progress";
 import { planMonthsForChild } from "@/server/plans/query";
 import { monthFromRoute, monthLabel } from "@/server/plans/rules";
-import { correctReport, createReport } from "@/server/reports/actions";
+import { correctReport, createReport, writeReportWithAi } from "@/server/reports/actions";
+import { aiReady } from "@/server/reports/ai";
 import { loadLockedPlan } from "@/server/reports/data";
 import { readSource, summaryLine } from "@/server/reports/source";
 import { readText } from "@/server/reports/text";
 import { PlanMonthSelect } from "../../../plan-month-select";
+import { AiPrivacyNote, AiSubmitButton } from "../../../report-ai";
 import { ReportEditor } from "../../../report-editor";
 import { ReportResults } from "../../../report-results";
 
@@ -55,6 +57,7 @@ export default async function ReportPage({
         source: true,
         text: true,
         revision: true,
+        aiModel: true,
         updatedAt: true,
         approvedAt: true,
         approvedBy: { select: { name: true } },
@@ -69,6 +72,7 @@ export default async function ReportPage({
   const pdfHref = (version: number) => `/children/${encodeURIComponent(child.id)}/reports/${month}/pdf?version=${version}`;
   const notes = Object.fromEntries(plan.notes);
   const heading = monthLabel(monthStart);
+  const canUseAi = aiReady() && plan.source.summary.reported > 0;
 
   return (
     <div className="stack">
@@ -95,7 +99,7 @@ export default async function ReportPage({
         />
         <div className="plan-status">
           {!report ? <StatusPill variant="inactive">Not started</StatusPill> : null}
-          {report?.status === "DRAFT" ? <StatusPill variant="draft">Draft for your review</StatusPill> : null}
+          {report?.status === "DRAFT" ? <StatusPill variant="draft">{report.aiModel ? "AI draft for your review" : "Draft for your review"}</StatusPill> : null}
           {report?.status === "APPROVED" ? <StatusPill variant="active">Approved</StatusPill> : null}
         </div>
       </div>
@@ -160,12 +164,20 @@ export default async function ReportPage({
                 <p>
                   Start with a draft written from the locked results. You can change the wording before you approve it.
                 </p>
+                {canUseAi ? (
+                  <form action={writeReportWithAi} className="form">
+                    <input type="hidden" name="planId" value={plan.id} />
+                    <AiPrivacyNote />
+                    <AiSubmitButton label="Write with AI" />
+                  </form>
+                ) : null}
                 <form action={createReport}>
                   <input type="hidden" name="planId" value={plan.id} />
-                  <button className="button" type="submit">
-                    Write the draft
+                  <button className={canUseAi ? "button secondary" : "button"} type="submit">
+                    {canUseAi ? "Write without AI" : "Write the draft"}
                   </button>
                 </form>
+                {!aiReady() ? <p className="hint">AI writing is not set up on this server yet.</p> : null}
               </>
             )}
           </section>
@@ -179,6 +191,7 @@ export default async function ReportPage({
             source={source}
             notes={notes}
             savedAt={savedTimeLabel(report.updatedAt, timeZone)}
+            aiReady={canUseAi}
           />
         ) : (
           <div className="stack">

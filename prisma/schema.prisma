@@ -236,6 +236,8 @@ model ProgressReport {
   text         Json
   /// Changes with every save, so a page that is out of date cannot overwrite newer wording.
   revision     String
+  /// The AI model that wrote the draft this report started from. Null when the app wrote it by its own rules.
+  aiModel      String?
   createdById  String
   createdBy    User         @relation("ReportCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   createdAt    DateTime     @default(now())
