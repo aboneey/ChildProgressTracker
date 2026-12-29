@@ -6,6 +6,7 @@ import {
   isProgressStep,
   planProgress,
   recordedPercent,
+  savedTimeLabel,
   stepPercent,
   thresholdsFrom,
 } from "./progress.ts";
@@ -94,4 +95,9 @@ test("a goal put back to its 0% start is not reported again; from a higher basel
   assert.equal(recordedPercent(0, 60), 0);
   assert.equal(recordedPercent(10, 0), 10);
   assert.equal(recordedPercent(null, 0), null);
+});
+
+test("the last saved time is shown with its date, in the centre's time zone", () => {
+  const label = savedTimeLabel(new Date("2026-12-28T20:05:00.000Z"), "Asia/Kolkata").replace(/\s/g, " ");
+  assert.match(label, /^29 Dec 2026, 1:35 am$/i);
 });

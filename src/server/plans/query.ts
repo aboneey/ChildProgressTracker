@@ -82,3 +82,17 @@ export async function goalsForPlan(therapyIds: readonly string[], planId: string
     select: { id: true, therapyId: true, title: true, active: true },
   });
 }
+
+// When each goal's progress or note was last saved, by goal id. Read from the audit log, which has an entry for
+// every save, including a note without a percent and a goal put back to not reported.
+export async function lastSavedByGoal(goalIds: readonly string[]): Promise<Map<string, Date>> {
+  if (goalIds.length === 0) {
+    return new Map();
+  }
+  const rows = await prisma.auditLog.groupBy({
+    by: ["entityId"],
+    where: { entityType: "PlanSessionGoal", entityId: { in: [...goalIds] }, action: "plan.progress" },
+    _max: { at: true },
+  });
+  return new Map(rows.flatMap((row) => (row._max.at ? [[row.entityId, row._max.at] as const] : [])));
+}

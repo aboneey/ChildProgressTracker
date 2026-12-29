@@ -58,3 +58,10 @@ test("the tracking view saves each change through the progress action, and shows
   assert.match(tracking, /goalStatusFor\(/);
   assert.match(tracking, /aria-label=\{`Increase progress for/);
 });
+
+test("a goal saved before the page was opened shows when it was last saved, not that it is unsaved", () => {
+  const page = source("../../app/(portal)/children/[id]/plans/[month]/page.tsx");
+  assert.match(page, /savedAt: savedAtFor\(goal\.id\)/);
+  assert.match(tracking, /savedAt: goal\.savedAt/);
+  assert.match(source("./query.ts"), /action: "plan\.progress"/);
+});

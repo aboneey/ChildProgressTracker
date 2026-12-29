@@ -1,14 +1,16 @@
 "use server";
 
 import { prisma } from "@/lib/db";
+import { getAppTimezone } from "@/lib/env";
 import { writeAudit } from "@/server/audit/log";
 import { requireRole } from "@/server/auth/guards";
-import { isProgressStep, recordedPercent } from "./progress";
+import { isProgressStep, recordedPercent, savedTimeLabel } from "./progress";
 import { LOCKED_MESSAGE } from "./states";
 
 // Recording progress on an active plan. Each change is saved as it is made (autosave), and each save writes one
 // audit entry. Only the child's own specialist records progress, and only while the plan is active.
 
+/** `savedAt` is the time of the save, ready to show. */
 export type ProgressSave = { error: string; savedAt: string };
 
 const NOTE_MAX = 1000;
@@ -81,6 +83,6 @@ export async function saveGoalProgress(
         after: { percent, note: nextNote ?? "" },
       });
     }
-    return { error: "", savedAt: new Date().toISOString() };
+    return { error: "", savedAt: savedTimeLabel(new Date(), getAppTimezone()) };
   });
 }

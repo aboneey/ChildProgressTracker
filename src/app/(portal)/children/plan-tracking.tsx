@@ -24,6 +24,8 @@ export type TrackedGoal = {
   baselinePercent: number;
   percent: number | null;
   note: string;
+  /** When progress or the note was last saved, ready to show. Blank when it never was. */
+  savedAt: string;
 };
 export type TrackedSession = { sessionId: string; serviceName: string; therapistName: string; goals: TrackedGoal[] };
 
@@ -35,10 +37,6 @@ type GoalState = {
   saving: boolean;
   error: string;
 };
-
-function clock(iso: string): string {
-  return new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
-}
 
 export function PlanTracking({
   heading,
@@ -55,7 +53,7 @@ export function PlanTracking({
       sessions.flatMap((session) =>
         session.goals.map((goal) => [
           goal.id,
-          { percent: goal.percent, note: goal.note, savedNote: goal.note, savedAt: "", saving: false, error: "" },
+          { percent: goal.percent, note: goal.note, savedNote: goal.note, savedAt: goal.savedAt, saving: false, error: "" },
         ]),
       ),
     ),
@@ -206,7 +204,7 @@ export function PlanTracking({
                     : state?.error
                       ? ""
                       : state?.savedAt
-                        ? `Saved at ${clock(state.savedAt)}`
+                        ? `Last saved: ${state.savedAt}`
                         : "Not saved yet"}
                 </p>
                 {state?.error ? (

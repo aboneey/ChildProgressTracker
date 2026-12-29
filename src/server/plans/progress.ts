@@ -24,6 +24,20 @@ export function recordedPercent(percent: number | null, baselinePercent: number)
   return percent === 0 && baselinePercent === 0 ? null : percent;
 }
 
+// When a goal was last saved, for example "29 Dec 2026, 6:51 pm", in the centre's time zone. Written on the server
+// for both the page and each save, so the time reads the same on every device.
+export function savedTimeLabel(at: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone,
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).format(at);
+}
+
 // A percent the plan can hold: a whole number from 0 to 100 in steps of 10.
 export function isProgressStep(value: number): boolean {
   return Number.isInteger(value) && value >= 0 && value <= 100 && value % PROGRESS_STEP === 0;

@@ -9,9 +9,9 @@ import { getAppTimezone } from "@/lib/env";
 import { requireRole } from "@/server/auth/guards";
 import { ageLabel, calendarDate } from "@/server/children/profile";
 import { visibleChild } from "@/server/children/query";
-import { goalsForPlan, pairingsForChild, planForChild, planMonthsForChild } from "@/server/plans/query";
+import { goalsForPlan, lastSavedByGoal, pairingsForChild, planForChild, planMonthsForChild } from "@/server/plans/query";
 import { monthFromRoute, monthLabel, monthStartOf } from "@/server/plans/rules";
-import { recordedPercent } from "@/server/plans/progress";
+import { recordedPercent, savedTimeLabel } from "@/server/plans/progress";
 import { readProgressThresholds } from "@/server/plans/progress-config";
 import { approvePlan, createPlan, pausePlan, resumePlan } from "@/server/plans/actions";
 import { PlanSetupForm, type SetupSession } from "../../../plan-setup-form";
@@ -56,11 +56,12 @@ export default async function TherapyPlanPage({
   const age = ageLabel(child.dateOfBirth.toISOString().slice(0, 10), calendarDate(new Date(), getAppTimezone()));
 
   const plan = await planForChild(child.id, monthStart);
-  const [pairings, library, thresholds, planMonths] = await Promise.all([
+  const [pairings, library, thresholds, planMonths, lastSaved] = await Promise.all([
     pairingsForChild(child.id),
     plan ? goalsForPlan([...new Set(plan.sessions.map((session) => session.therapy.id))], plan.id) : [],
     readProgressThresholds(prisma),
     planMonthsForChild(child.id),
+    lastSavedByGoal(plan ? plan.sessions.flatMap((session) => session.goals.map((goal) => goal.id)) : []),
   ]);
 
   // The month dropdown lists every month with a plan, with its status, and the month on screen.
@@ -101,6 +102,10 @@ export default async function TherapyPlanPage({
         };
       })
     : [];
+  const savedAtFor = (goalId: string): string => {
+    const at = lastSaved.get(goalId);
+    return at ? savedTimeLabel(at, getAppTimezone()) : "";
+  };
   const trackedSessions: TrackedSession[] = plan
     ? plan.sessions.map((session) => ({
         sessionId: session.id,
@@ -119,6 +124,7 @@ export default async function TherapyPlanPage({
               ? goal.progressPercent
               : recordedPercent(goal.progressPercent, goal.baselinePercent),
           note: goal.progressNote ?? "",
+          savedAt: savedAtFor(goal.id),
         })),
       }))
     : [];
