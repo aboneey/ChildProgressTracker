@@ -5,6 +5,7 @@ import {
   goalStatusFor,
   isProgressStep,
   planProgress,
+  recordedPercent,
   stepPercent,
   thresholdsFrom,
 } from "./progress.ts";
@@ -85,4 +86,12 @@ test("a plan with no reported goals has no average yet", () => {
     average: null,
     achieved: 0,
   });
+});
+
+test("a goal put back to its 0% start is not reported again; from a higher baseline, 0% is a real result", () => {
+  assert.equal(recordedPercent(stepPercent(10, -10), 0), null);
+  assert.equal(goalStatusFor(recordedPercent(0, 0), DEFAULT_PROGRESS_THRESHOLDS), null);
+  assert.equal(recordedPercent(0, 60), 0);
+  assert.equal(recordedPercent(10, 0), 10);
+  assert.equal(recordedPercent(null, 0), null);
 });

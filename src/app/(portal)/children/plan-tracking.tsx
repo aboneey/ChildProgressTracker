@@ -6,6 +6,7 @@ import { StatusPill } from "@/components/shell/status-pill";
 import {
   goalStatusFor,
   planProgress,
+  recordedPercent,
   stepPercent,
   type ProgressThresholds,
 } from "@/server/plans/progress";
@@ -92,7 +93,7 @@ export function PlanTracking({
   function press(goal: TrackedGoal, delta: -10 | 10) {
     const state = states[goal.id];
     const shown = state?.percent ?? goal.baselinePercent;
-    void save(goal, stepPercent(shown, delta), state?.note ?? "");
+    void save(goal, recordedPercent(stepPercent(shown, delta), goal.baselinePercent), state?.note ?? "");
   }
 
   return (

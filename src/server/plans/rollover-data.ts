@@ -2,6 +2,7 @@
 
 import type { Prisma } from "@prisma/client";
 import { readProgressThresholds } from "./progress-config";
+import { recordedPercent } from "./progress";
 import { nextStepSuggestions, rolloverRows, type RolloverGoal } from "./rollover";
 
 export async function loadRollover(client: Prisma.TransactionClient, planId: string) {
@@ -44,7 +45,7 @@ export async function loadRollover(client: Prisma.TransactionClient, planId: str
       goalId: goal.goalId,
       title: goal.title,
       baselinePercent: goal.baselinePercent,
-      percent: goal.progressPercent,
+      percent: recordedPercent(goal.progressPercent, goal.baselinePercent),
     })),
   );
   const enrolled = plan.child.therapies.map((enrolment) => enrolment.therapyId);

@@ -26,8 +26,8 @@ test("each progress save writes one audit entry, inside its transaction, and onl
 });
 
 test("progress percents are checked as steps of 10 before anything is written", () => {
-  assert.match(progress, /isProgressStep\(percent\)/);
-  assert.ok(progress.indexOf("isProgressStep(percent)") < progress.indexOf("prisma.$transaction"));
+  assert.match(progress, /isProgressStep\(submitted\)/);
+  assert.ok(progress.indexOf("isProgressStep(submitted)") < progress.indexOf("prisma.$transaction"));
 });
 
 test("the progress action file exports only server actions (Next allows nothing else from a server module)", () => {

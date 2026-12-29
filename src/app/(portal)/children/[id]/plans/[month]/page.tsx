@@ -11,6 +11,7 @@ import { ageLabel, calendarDate } from "@/server/children/profile";
 import { visibleChild } from "@/server/children/query";
 import { goalsForPlan, pairingsForChild, planForChild, planMonthsForChild } from "@/server/plans/query";
 import { monthFromRoute, monthLabel, monthStartOf } from "@/server/plans/rules";
+import { recordedPercent } from "@/server/plans/progress";
 import { readProgressThresholds } from "@/server/plans/progress-config";
 import { approvePlan, createPlan, pausePlan, resumePlan } from "@/server/plans/actions";
 import { PlanSetupForm, type SetupSession } from "../../../plan-setup-form";
@@ -112,7 +113,11 @@ export default async function TherapyPlanPage({
           title: goal.title,
           custom: goal.goalId === null,
           baselinePercent: goal.baselinePercent,
-          percent: goal.progressPercent,
+          // A locked month is shown exactly as it was recorded.
+          percent:
+            plan.status === "LOCKED"
+              ? goal.progressPercent
+              : recordedPercent(goal.progressPercent, goal.baselinePercent),
           note: goal.progressNote ?? "",
         })),
       }))

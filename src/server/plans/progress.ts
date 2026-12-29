@@ -18,6 +18,12 @@ export function stepPercent(current: number, delta: -10 | 10): number {
   return Math.min(100, Math.max(0, current + delta));
 }
 
+// The percent to record for a goal. A goal that started the month at 0% and is put back to 0% is as it was before
+// any progress was entered, so it is not reported (null). From a higher baseline, 0% is a real result and is kept.
+export function recordedPercent(percent: number | null, baselinePercent: number): number | null {
+  return percent === 0 && baselinePercent === 0 ? null : percent;
+}
+
 // A percent the plan can hold: a whole number from 0 to 100 in steps of 10.
 export function isProgressStep(value: number): boolean {
   return Number.isInteger(value) && value >= 0 && value <= 100 && value % PROGRESS_STEP === 0;

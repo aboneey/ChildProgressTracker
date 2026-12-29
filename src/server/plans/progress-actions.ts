@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/db";
 import { writeAudit } from "@/server/audit/log";
 import { requireRole } from "@/server/auth/guards";
-import { isProgressStep } from "./progress";
+import { isProgressStep, recordedPercent } from "./progress";
 import { LOCKED_MESSAGE } from "./states";
 
 // Recording progress on an active plan. Each change is saved as it is made (autosave), and each save writes one
@@ -15,13 +15,13 @@ const NOTE_MAX = 1000;
 
 export async function saveGoalProgress(
   planGoalId: string,
-  percent: number | null,
+  submitted: number | null,
   note: string,
 ): Promise<ProgressSave> {
   const user = await requireRole(["SPECIALIST"]);
   const refuse = (error: string): ProgressSave => ({ error, savedAt: "" });
 
-  if (percent !== null && !isProgressStep(percent)) {
+  if (submitted !== null && !isProgressStep(submitted)) {
     return refuse("Progress is recorded in steps of 10 from 0% to 100%.");
   }
   const trimmed = note.trim();
@@ -39,6 +39,7 @@ export async function saveGoalProgress(
       where: { id: planGoalId },
       select: {
         id: true,
+        baselinePercent: true,
         progressPercent: true,
         progressNote: true,
         plan: {
@@ -59,6 +60,7 @@ export async function saveGoalProgress(
       );
     }
 
+    const percent = recordedPercent(submitted, goal.baselinePercent);
     const nextNote = trimmed === "" ? null : trimmed;
     const unchanged = goal.progressPercent === percent && goal.progressNote === nextNote;
     if (!unchanged) {
