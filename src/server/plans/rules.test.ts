@@ -5,6 +5,7 @@ import {
   monthLabel,
   monthStartOf,
   parseCustomGoals,
+  reviewNewCustomGoal,
   prefilledTherapist,
   reviewGoalChoice,
   reviewPlanSave,
@@ -101,6 +102,16 @@ test("a goal typed in must fit the length limit, and there is a cap on how many"
   const many = Array.from({ length: CUSTOM_GOALS_MAX + 1 }, (_, i) => `goal ${i}`).join("\n");
   assert.match(parseCustomGoals(many).error, /at most 20/);
   assert.equal(parseCustomGoals("").goals.length, 0);
+});
+
+test("one custom goal is tidied, and refused when the save would drop or refuse it", () => {
+  assert.deepEqual(reviewNewCustomGoal("  Hold   a cup ", ["Reach for toys"]), { error: "", title: "Hold a cup" });
+  assert.match(reviewNewCustomGoal("   ", []).error, /Type a goal/);
+  assert.match(reviewNewCustomGoal("...", []).error, /Type a goal/);
+  assert.match(reviewNewCustomGoal("hold-a cup.", ["Hold a cup"]).error, /already added/);
+  assert.match(reviewNewCustomGoal("x".repeat(201), []).error, /200 characters/);
+  const full = Array.from({ length: 20 }, (_, index) => `Goal ${index}`);
+  assert.match(reviewNewCustomGoal("One more", full).error, /at most 20/);
 });
 
 // ---- saving a whole plan ----

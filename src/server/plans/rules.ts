@@ -93,6 +93,21 @@ export function parseCustomGoals(raw: string): { error: string; goals: string[] 
   return { error: "", goals };
 }
 
+// One goal typed in the "Add custom goal" box, checked against the session's other custom goals. It
+// refuses what parseCustomGoals would drop or refuse on save, while the goal can still be corrected.
+export function reviewNewCustomGoal(raw: string, existing: readonly string[]): { error: string; title: string } {
+  const title = raw.trim().replace(/\s+/g, " ");
+  const key = goalKey(title);
+  if (key === "") {
+    return { error: "Type a goal, using English letters or numbers.", title: "" };
+  }
+  if (existing.some((goal) => goalKey(goal) === key)) {
+    return { error: "This goal is already added.", title: "" };
+  }
+  const { error } = parseCustomGoals([...existing, title].join("\n"));
+  return error ? { error, title: "" } : { error: "", title };
+}
+
 export type LibraryGoal = { id: string; therapyId: string; title: string; active: boolean };
 
 // The goals chosen from the list for one session. A retired goal stays available only where it

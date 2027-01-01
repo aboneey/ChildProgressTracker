@@ -90,7 +90,7 @@ A child's specialist creates and edits that child's therapy plan for the current
 - **Create plan** makes one session for each therapy the child is enrolled for. A session's therapist is filled in when exactly one therapist works with the child on that therapy; otherwise it is chosen.
 - Each session has a therapist and a focus note of up to 1000 characters. The therapist must be one who works with the child on that therapy.
 - Saving checks every session together. If a session was added or removed while the page was open, nothing is saved and the page asks you to reload.
-- Each session has a set of goals: tick goals from the list for that therapy, and type any others, one per line. A goal from the list can be placed in one session of the month only.
+- Each session has a set of goals: add goals from the list for that therapy, and use **Add custom goal** to type any others, one at a time. A goal from the list can be placed in one session of the month only.
 - A goal that is typed in is kept as text for that plan only; it does not join the list.
 - The plan is a draft that can be changed at any time. **Approval is not built yet.**
 

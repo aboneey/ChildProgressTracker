@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { type FormEvent, useState } from "react";
 import { StatusPill } from "@/components/shell/status-pill";
+import { GOAL_TITLE_MAX } from "@/server/goals/rules";
 import { saveActiveGoals, savePlan } from "@/server/plans/actions";
+import { reviewNewCustomGoal } from "@/server/plans/rules";
 
 // The setup screen for a draft plan (Initial Monthly Plan mockup). One tab per enrolled service. Each tab has
 // the service's goal catalogue as cards in two columns, and an added goal is marked on its own card. The fields keep
@@ -70,6 +72,82 @@ function GoalCard({
   );
 }
 
+// The custom goal being typed for one session. `open` is false once the box has been closed.
+type CustomDraft = { open: boolean; text: string; error: string };
+
+// "Add custom goal" opens a text box for one goal. Enter adds and Escape cancels; Enter must not save the whole plan.
+function CustomGoalBox({
+  sessionId,
+  draft,
+  onChange,
+  onAdd,
+}: {
+  sessionId: string;
+  /** Undefined until the box is first opened, so the button takes focus only after the box closes. */
+  draft: CustomDraft | undefined;
+  onChange: (draft: CustomDraft) => void;
+  onAdd: () => void;
+}) {
+  if (!draft?.open) {
+    return (
+      <div>
+        <button
+          type="button"
+          className="button secondary"
+          autoFocus={draft !== undefined}
+          onClick={() => onChange({ open: true, text: "", error: "" })}
+        >
+          Add custom goal
+        </button>
+      </div>
+    );
+  }
+  const close = () => onChange({ open: false, text: "", error: "" });
+  const errorId = `custom-error-${sessionId}`;
+  return (
+    <div className="setup-custom">
+      <label>
+        Custom goal
+        <input
+          type="text"
+          autoFocus
+          autoComplete="off"
+          maxLength={GOAL_TITLE_MAX}
+          value={draft.text}
+          aria-invalid={draft.error !== ""}
+          aria-describedby={draft.error ? errorId : undefined}
+          onChange={(event) => onChange({ open: true, text: event.target.value, error: "" })}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) {
+              return;
+            }
+            if (event.key === "Enter") {
+              event.preventDefault();
+              onAdd();
+            } else if (event.key === "Escape") {
+              event.preventDefault();
+              close();
+            }
+          }}
+        />
+      </label>
+      {draft.error ? (
+        <p id={errorId} className="error" role="alert">
+          {draft.error}
+        </p>
+      ) : null}
+      <div className="row-actions">
+        <button type="button" className="button" onClick={onAdd}>
+          Add
+        </button>
+        <button type="button" className="button secondary" onClick={close}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function PlanSetupForm({
   planId,
   heading,
@@ -90,6 +168,7 @@ export function PlanSetupForm({
   const [typed, setTyped] = useState<Record<string, string>>(() =>
     Object.fromEntries(sessions.map((session) => [session.sessionId, session.typedGoals.join("\n")])),
   );
+  const [drafts, setDrafts] = useState<Record<string, CustomDraft>>({});
   const [query, setQuery] = useState("");
   const [therapists, setTherapists] = useState<Record<string, string>>(() =>
     Object.fromEntries(sessions.map((session) => [session.sessionId, session.therapistId])),
@@ -123,8 +202,39 @@ export function PlanSetupForm({
   const totalGoals = sessions.reduce((sum, session) => sum + countFor(session.sessionId), 0);
   const needle = query.trim().toLowerCase();
 
+  const setDraft = (sessionId: string, draft: CustomDraft) =>
+    setDrafts((current) => ({ ...current, [sessionId]: draft }));
+
+  const addCustom = (sessionId: string) => {
+    const text = drafts[sessionId]?.text ?? "";
+    const existing = linesOf(typed[sessionId] ?? "");
+    const { error, title } = reviewNewCustomGoal(text, existing);
+    if (error) {
+      setDraft(sessionId, { open: true, text, error });
+      return;
+    }
+    setTyped((current) => ({ ...current, [sessionId]: [...existing, title].join("\n") }));
+    setDraft(sessionId, { open: false, text: "", error: "" });
+    // A search that would hide the new card is cleared, so the goal is seen to be added.
+    if (!title.toLowerCase().includes(needle)) {
+      setQuery("");
+    }
+  };
+
+  // Text left in an open box is not a goal yet. Saving stops there, so the text is not lost silently.
+  const stopIfUnfinished = (event: FormEvent) => {
+    const index = sessions.findIndex((session) => drafts[session.sessionId]?.text.trim());
+    if (index === -1) {
+      return;
+    }
+    event.preventDefault();
+    const { sessionId } = sessions[index];
+    setActive(index);
+    setDraft(sessionId, { ...drafts[sessionId], error: "Add or cancel this goal before saving." });
+  };
+
   return (
-    <form action={mode === "draft" ? savePlan : saveActiveGoals} className="plan-setup">
+    <form action={mode === "draft" ? savePlan : saveActiveGoals} onSubmit={stopIfUnfinished} className="plan-setup">
       <input type="hidden" name="planId" value={planId} />
 
       {missing.length > 0 ? (
@@ -239,15 +349,13 @@ export function PlanSetupForm({
                   ))}
                 </ul>
               ) : null}
-              <label>
-                Create custom goal <span className="hint">(one per line)</span>
-                <textarea
-                  name={`custom_${session.sessionId}`}
-                  rows={3}
-                  value={typed[session.sessionId] ?? ""}
-                  onChange={(event) => setTyped((current) => ({ ...current, [session.sessionId]: event.target.value }))}
-                />
-              </label>
+              <input type="hidden" name={`custom_${session.sessionId}`} value={typed[session.sessionId] ?? ""} />
+              <CustomGoalBox
+                sessionId={session.sessionId}
+                draft={drafts[session.sessionId]}
+                onChange={(draft) => setDraft(session.sessionId, draft)}
+                onAdd={() => addCustom(session.sessionId)}
+              />
             </div>
           </section>
         );
