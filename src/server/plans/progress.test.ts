@@ -5,8 +5,18 @@ import {
   goalStatusFor,
   isProgressStep,
   planProgress,
+  recordedPercent,
+  savedTimeLabel,
+  stepPercent,
   thresholdsFrom,
 } from "./progress.ts";
+
+test("each press moves progress by 10%, and never past 0 or 100", () => {
+  assert.equal(stepPercent(50, 10), 60);
+  assert.equal(stepPercent(50, -10), 40);
+  assert.equal(stepPercent(100, 10), 100);
+  assert.equal(stepPercent(0, -10), 0);
+});
 
 test("with the default thresholds, 100% is Achieved, 50 to 90% is In Progress, and below 50% is With Support", () => {
   const t = DEFAULT_PROGRESS_THRESHOLDS;
@@ -77,4 +87,17 @@ test("a plan with no reported goals has no average yet", () => {
     average: null,
     achieved: 0,
   });
+});
+
+test("a goal put back to its 0% start is not reported again; from a higher baseline, 0% is a real result", () => {
+  assert.equal(recordedPercent(stepPercent(10, -10), 0), null);
+  assert.equal(goalStatusFor(recordedPercent(0, 0), DEFAULT_PROGRESS_THRESHOLDS), null);
+  assert.equal(recordedPercent(0, 60), 0);
+  assert.equal(recordedPercent(10, 0), 10);
+  assert.equal(recordedPercent(null, 0), null);
+});
+
+test("the last saved time is shown with its date, in the centre's time zone", () => {
+  const label = savedTimeLabel(new Date("2026-12-28T20:05:00.000Z"), "Asia/Kolkata").replace(/\s/g, " ");
+  assert.match(label, /^29 Dec 2026, 1:35 am$/i);
 });

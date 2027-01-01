@@ -77,3 +77,16 @@ test("only a draft plan can be changed; an approved or paused plan is locked", (
   assert.equal(reviewPlanEditable("ACTIVE"), "This plan is approved and locked, so it cannot be changed.");
   assert.equal(reviewPlanEditable("PAUSED"), "This plan is approved and locked, so it cannot be changed.");
 });
+
+test("a locked month is shown as locked, can be opened, and accepts no change", () => {
+  assert.equal(directoryState({ childActive: true, currentPlan: "LOCKED", previousPlan: null }), "locked");
+  assert.equal(directoryState({ childActive: true, currentPlan: null, previousPlan: "LOCKED" }), "none");
+  assert.equal(directoryAction("locked"), "open-plan");
+  assert.match(reviewPlanEditable("LOCKED"), /locked/);
+  for (const action of ["approve", "pause", "resume"] as const) {
+    assert.deepEqual(reviewPlanTransition("LOCKED", action, []), {
+      error: "This month is locked, so it can no longer be changed.",
+      next: null,
+    });
+  }
+});

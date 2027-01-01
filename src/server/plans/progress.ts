@@ -8,10 +8,41 @@ export const PROGRESS_THRESHOLDS_KEY = "plan.progressThresholds";
 
 export type GoalStatus = "ACHIEVED" | "IN_PROGRESS" | "WITH_SUPPORT";
 
+export const GOAL_STATUS_LABEL: Record<GoalStatus, string> = {
+  ACHIEVED: "Achieved",
+  IN_PROGRESS: "In Progress",
+  WITH_SUPPORT: "With Support",
+};
+
 // A goal is Achieved from achievedFrom, In Progress from inProgressFrom up to achievedFrom, and With Support below.
 export type ProgressThresholds = { achievedFrom: number; inProgressFrom: number };
 
 export const DEFAULT_PROGRESS_THRESHOLDS: ProgressThresholds = { achievedFrom: 100, inProgressFrom: 50 };
+
+// The percent after one press of the +10% or -10% button, kept between 0 and 100.
+export function stepPercent(current: number, delta: -10 | 10): number {
+  return Math.min(100, Math.max(0, current + delta));
+}
+
+// The percent to record for a goal. A goal that started the month at 0% and is put back to 0% is as it was before
+// any progress was entered, so it is not reported (null). From a higher baseline, 0% is a real result and is kept.
+export function recordedPercent(percent: number | null, baselinePercent: number): number | null {
+  return percent === 0 && baselinePercent === 0 ? null : percent;
+}
+
+// When a goal was last saved, for example "29 Dec 2026, 6:51 pm", in the centre's time zone. Written on the server
+// for both the page and each save, so the time reads the same on every device.
+export function savedTimeLabel(at: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone,
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).format(at);
+}
 
 // A percent the plan can hold: a whole number from 0 to 100 in steps of 10.
 export function isProgressStep(value: number): boolean {

@@ -8,6 +8,7 @@ import { childAuditValues } from "./audit";
 import type { Pairing } from "./eligibility";
 import { encryptField, udidHashOf } from "./field-crypto";
 import type { IntakeMode, IntakeValue } from "./intake";
+import { addMissingSessions } from "@/server/plans/session-sync";
 
 export type IntakeWrite = {
   actorId: string;
@@ -15,6 +16,8 @@ export type IntakeWrite = {
   /** Null when the proforma creates the child. */
   childId: string | null;
   value: IntakeValue;
+  /** First day of the current month, for example "2026-12-01". */
+  currentMonth: string;
 };
 
 export type IntakeWriteResult = { error: string; childId: string };
@@ -133,6 +136,9 @@ export async function writeIntake(tx: Prisma.TransactionClient, input: IntakeWri
       data: addedTherapies.map((therapyId) => ({ childId: child.id, therapyId })),
     });
   }
+
+  // The child's open plans get a session for any enrolled service they do not have yet.
+  await addMissingSessions(tx, { childId: child.id, currentMonth: input.currentMonth });
 
   await writeAudit(tx, {
     actorId: input.actorId,

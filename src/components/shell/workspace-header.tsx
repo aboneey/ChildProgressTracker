@@ -14,6 +14,7 @@ export function ChildWorkspaceHeader({
   branch,
   active,
   current,
+  completed,
 }: {
   role: Role;
   childId: string;
@@ -23,8 +24,10 @@ export function ChildWorkspaceHeader({
   branch: string;
   active: boolean;
   current: TabId;
+  /** Finished steps (completedSteps). */
+  completed: readonly TabId[];
 }) {
-  const tabs = workspaceTabs(role, childId, current);
+  const tabs = workspaceTabs(role, childId, current, completed);
 
   return (
     <div className="workspace">
@@ -51,9 +54,17 @@ export function ChildWorkspaceHeader({
               <Link
                 key={tab.id}
                 href={tab.href}
-                className={tab.current ? "step-tab step-tab--active" : "step-tab"}
+                className={
+                  tab.current ? "step-tab step-tab--active" : tab.done ? "step-tab step-tab--completed" : "step-tab"
+                }
                 aria-current={tab.current ? "page" : undefined}
               >
+                {tab.done ? (
+                  <>
+                    <span aria-hidden="true">✓&nbsp;</span>
+                    <span className="sr-only">Completed: </span>
+                  </>
+                ) : null}
                 {tab.label}
               </Link>
             ) : (

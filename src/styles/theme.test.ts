@@ -64,6 +64,9 @@ const PAIRS: [string, string, number, string][] = [
   // Large text (the KPI numbers, 22px bold) sits on the KPI card's primary-50 background.
   ["primary-700", "primary-50", 3, "KPI number: primary"],
   ["success-700", "primary-50", 3, "KPI number: success"],
+  ["success-600", "primary-50", 3, "goals achieved on the plan summary card"],
+  ["slate-600", "slate-100", 4.5, "service tabs"],
+  ["primary-700", "primary-50", 4.5, "add or remove goals button"],
   ["warning-800", "primary-50", 3, "KPI number: warning"],
   ["danger-600", "primary-50", 3, "KPI number: danger"],
 ];

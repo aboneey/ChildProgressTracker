@@ -3,7 +3,7 @@
 //
 // Access follows the pages behind each tab. Therapists see no tabs. Administrators and the child's
 // specialist see the first two; the plan page is specialist-only, so the plans tab is shown to
-// specialists only. Progress Reports is listed but greyed out until it is built.
+// specialists only. Progress Reports opens for specialists, and stays greyed out for administrators.
 
 import type { Role } from "@/server/auth/roles";
 
@@ -20,12 +20,14 @@ export const TAB_LABELS: Record<TabId, string> = {
 export type WorkspaceTab = {
   id: TabId;
   label: string;
-  /** Absent for a tab that is not built yet. */
+  /** Absent for a tab this role cannot open yet. */
   href?: string;
   current: boolean;
+  /** Finished steps are shown in light blue with a tick, as in the mockups. */
+  done: boolean;
 };
 
-function hrefFor(id: TabId, childId: string): string | undefined {
+function hrefFor(id: TabId, childId: string, role: Role): string | undefined {
   const base = `/children/${encodeURIComponent(childId)}`;
   switch (id) {
     case "proforma":
@@ -35,7 +37,7 @@ function hrefFor(id: TabId, childId: string): string | undefined {
     case "plans":
       return `${base}/plans`;
     case "progress":
-      return undefined;
+      return role === "SPECIALIST" ? `${base}/reports` : undefined;
   }
 }
 
@@ -49,11 +51,33 @@ export function visibleTabIds(role: Role): readonly TabId[] {
   return TAB_IDS.filter((id) => id !== "plans");
 }
 
-export function workspaceTabs(role: Role, childId: string, current: TabId): WorkspaceTab[] {
+// The steps that are finished for a child: the proforma once it is complete, and the settings once every
+// enrolled service has a therapist.
+export function completedSteps(child: {
+  intakeStatus: "DRAFT" | "COMPLETE";
+  therapies: readonly { therapists: readonly unknown[] }[];
+}): TabId[] {
+  const steps: TabId[] = [];
+  if (child.intakeStatus === "COMPLETE") {
+    steps.push("proforma");
+  }
+  if (child.therapies.length > 0 && child.therapies.every((enrolment) => enrolment.therapists.length > 0)) {
+    steps.push("settings");
+  }
+  return steps;
+}
+
+export function workspaceTabs(
+  role: Role,
+  childId: string,
+  current: TabId,
+  completed: readonly TabId[] = [],
+): WorkspaceTab[] {
   return visibleTabIds(role).map((id) => ({
     id,
     label: TAB_LABELS[id],
-    href: hrefFor(id, childId),
+    href: hrefFor(id, childId, role),
     current: id === current,
+    done: completed.includes(id),
   }));
 }

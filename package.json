@@ -1,0 +1,40 @@
+{
+  "name": "child-progress-tracker",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build --webpack",
+    "start": "next start",
+    "lint": "eslint .",
+    "test": "node --experimental-strip-types --experimental-test-module-mocks --import ./src/test-support/register-alias.mjs --test src/server/auth/*.test.ts src/server/children/*.test.ts src/server/branches/*.test.ts src/server/catalogues/*.test.ts src/server/diagnoses/*.test.ts src/server/therapies/*.test.ts src/components/admin/*.test.ts src/server/plans/*.test.ts src/server/reports/*.test.ts src/server/users/*.test.ts src/server/directory/*.test.ts src/server/audit/*.test.ts src/server/goals/*.test.ts src/components/shell/*.test.ts src/styles/*.test.ts prisma/*.test.ts",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:seed": "prisma db seed"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@prisma/client": "^6.19.0",
+    "@serwist/next": "^9.5.0",
+    "next": "^16.0.7",
+    "pdfkit": "^0.17.2",
+    "prisma": "^6.19.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "serwist": "^9.5.0",
+    "tsx": "^4.20.6",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@types/pdfkit": "^0.17.3",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "eslint": "^9.39.1",
+    "eslint-config-next": "^16.0.7",
+    "typescript": "^5.9.3"
+  }
+}

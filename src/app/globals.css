@@ -993,19 +993,6 @@ details .form {
   background: var(--color-slate-100);
 }
 
-/* Footer disclaimer on every page. */
-.disclaimer {
-  padding: 16px 20px;
-  border-top: 1px solid var(--line);
-  color: var(--color-slate-600);
-  font-size: 0.8125rem;
-  text-align: center;
-}
-
-.disclaimer p {
-  margin: 0;
-}
-
 /* ==========================================================================
    Top navigation (desktop) and the greyed-out "later" items.
    ========================================================================== */
@@ -1101,13 +1088,20 @@ details .form {
   align-items: center;
   min-height: 44px;
   padding: 0 14px;
-  border: 1px solid var(--control-line);
+  border: 1px solid var(--color-slate-300);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--color-slate-600);
   font-size: 0.9375rem;
   white-space: nowrap;
   text-decoration: none;
+}
+
+/* A finished step, as in the mockups. The tick says the same without colour. */
+.workspace-tabs .step-tab--completed {
+  background: var(--color-primary-100);
+  border-color: var(--color-primary-border);
+  color: var(--color-primary-800);
 }
 
 /* Declared after the general tab rule above, so the current tab keeps its active colours. */
@@ -1132,6 +1126,24 @@ details .form {
 
 .plan-status form {
   margin: 0;
+}
+
+/* The plan page heading: the title, the month choice, and the plan's status with its action, on one line. */
+.plan-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.plan-heading h2 {
+  margin: 0;
+}
+
+.plan-month-select {
+  width: auto;
+  min-width: 16rem;
+  font-weight: 650;
 }
 
 /* Children Directory. */
@@ -1278,7 +1290,8 @@ details .form {
 
 /* The proforma and settings pages are wider than the other screens, as in the mockup, so the two columns
    and the footer buttons sit side by side. Other pages keep the narrower column. */
-.content:has(.intake-form) {
+.content:has(.intake-form),
+.content:has(.intake-footer) {
   width: min(1040px, 100%);
 }
 
@@ -1290,9 +1303,16 @@ details .form {
 .intake-footer .row-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: 12px;
   margin-left: auto;
+}
+
+/* A footer action inside a form (for example Pause plan) sizes to its button, so it sits in line with the others. */
+.intake-footer .row-actions form {
+  width: auto;
+  margin: 0;
 }
 
 .intake-summary {
@@ -1309,7 +1329,7 @@ details .form {
   font-weight: 650;
 }
 
-/* Initial monthly plan setup: service tabs, a goal catalogue and the goals chosen for the month side by side. */
+/* Initial monthly plan setup: service tabs, and the goal catalogue as cards in two columns. */
 .plan-setup {
   display: grid;
   gap: 16px;
@@ -1324,18 +1344,19 @@ details .form {
 .setup-tab {
   min-height: 44px;
   padding: 0 14px;
-  border: 1px solid var(--control-line);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--color-slate-700);
+  border: 1px solid var(--color-slate-300);
+  border-radius: var(--radius-md);
+  background: var(--color-slate-100);
+  color: var(--color-slate-600);
   font-weight: 600;
   cursor: pointer;
 }
 
+/* The chosen service is dark, so it is not confused with the blue workflow step above it. */
 .setup-tab--active {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--surface);
+  border-color: var(--color-slate-900);
+  background: var(--color-slate-900);
+  color: var(--color-white);
 }
 
 .setup-pane[hidden] {
@@ -1345,18 +1366,6 @@ details .form {
 .setup-pane {
   display: grid;
   gap: 14px;
-}
-
-.setup-columns {
-  display: grid;
-  gap: 14px;
-}
-
-@media (min-width: 800px) {
-  .setup-columns {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
-  }
 }
 
 .setup-panel {
@@ -1381,27 +1390,26 @@ details .form {
   list-style: none;
 }
 
+@media (min-width: 800px) {
+  .setup-list {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
 .setup-goal {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
+  gap: 8px 12px;
   padding: 8px 10px;
-  border: 1px solid var(--control-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  cursor: pointer;
 }
 
-.setup-goal input {
-  width: auto;
-  min-height: 0;
-  margin: 0;
-  accent-color: var(--accent);
-}
-
-.setup-goal span:nth-child(2) {
-  flex: 1 1 auto;
+.setup-goal-title {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .setup-goal.is-added {
@@ -1409,24 +1417,67 @@ details .form {
   background: var(--color-primary-50);
 }
 
-.setup-add {
-  color: var(--color-slate-600);
+.setup-added {
+  color: var(--accent-text);
   font-size: 0.875rem;
   font-weight: 650;
 }
 
-.setup-selected {
+/* Tracking view goal card: the title, baseline and status on one line; the progress bar and its buttons on one line. */
+.goal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.goal-head h3 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  margin: 0;
+  font-size: 1.05rem;
 }
 
-.setup-selected > span:first-child {
-  flex: 1 1 100%;
+.goal-head h3 .hint {
+  margin: 0;
+  font-weight: 500;
+}
+
+.goal-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+
+.goal-progress-label {
+  color: var(--color-slate-700);
+  font-weight: 600;
+}
+
+.goal-progress-track {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.goal-progress-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.goal-progress-controls output {
+  min-width: 3.5ch;
+  text-align: center;
+  font-weight: 700;
+}
+
+.goal-progress-controls .button {
+  min-height: 44px;
+  padding: 0 12px;
 }
 
 /* Services in two columns, as in the mockup: each tick box and name is one aligned tile. */
@@ -1543,3 +1594,179 @@ details .form {
   }
 }
 
+
+/* Month-end review: a choice inside a table cell, sized for touch. */
+.rollover-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.rollover-choice input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+/* The lock button names both months, so its label wraps on a phone instead of widening the page. */
+.intake-footer .row-actions .rollover-submit {
+  height: auto;
+  white-space: normal;
+}
+
+/* Overall average and goals achieved: two tiles that together are as wide as the goal cards below them. */
+.plan-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.plan-summary .kpi-card {
+  padding: 12px 16px;
+}
+
+/* The mockup's brighter green. Large bold text needs 3:1 on this background, and it has 3.03:1. */
+.plan-summary .kpi-value--success {
+  color: var(--color-success-600);
+}
+
+/* "+ Add / Remove Goals" is the blue outlined button of the mockup. */
+.button.secondary.button--goals {
+  border-color: var(--color-primary-600);
+  background: var(--color-primary-50);
+  color: var(--color-primary-700);
+}
+
+/* A saved note shows as text; the field opens from the button beside the last saved time. */
+.goal-note {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.goal-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.goal-foot .hint {
+  margin: 0;
+}
+
+.goal-foot .button {
+  min-height: 44px;
+  padding: 0 12px;
+}
+
+/* Progress report: the locked results beside the report, as in the mockup; stacked on phones. */
+.report-layout {
+  display: grid;
+  gap: 16px;
+}
+
+.report-layout > * {
+  min-width: 0;
+}
+
+.report-source {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.report-source h3,
+.report-source h4,
+.report-paper h3,
+.report-paper h4 {
+  margin: 0;
+}
+
+.report-paper h4 {
+  color: var(--color-primary-700);
+}
+
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.report-table th,
+.report-table td {
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--color-slate-200);
+  text-align: left;
+}
+
+.report-versions {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.report-service {
+  padding-top: 14px;
+  border-top: 1px solid var(--color-slate-200);
+}
+
+.panel .report-text {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.report-results {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-results li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  overflow-wrap: anywhere;
+}
+
+.report-paper label {
+  font-weight: 600;
+}
+
+.report-paper textarea {
+  font-weight: 400;
+}
+
+.report-service summary {
+  width: fit-content;
+  color: var(--color-primary-700);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.report-service + .report-service,
+.report-text + .report-service {
+  margin-top: 16px;
+}
+
+.report-paper.form .report-service {
+  margin-top: 0;
+}
+
+.button.button--approve {
+  background: var(--color-success-700);
+  border-color: var(--color-success-700);
+}
+
+@media (min-width: 900px) {
+  .report-layout {
+    grid-template-columns: minmax(300px, 1fr) minmax(0, 2.2fr);
+    align-items: start;
+  }
+}

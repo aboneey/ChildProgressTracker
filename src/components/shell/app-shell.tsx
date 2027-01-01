@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { Disclaimer } from "@/components/shell/disclaimer";
 import { NAV_BY_ROLE, type NavItem } from "@/components/shell/nav";
 import { UserMenu } from "@/components/shell/user-menu";
 import { ROLE_LABEL, type Role } from "@/server/auth/roles";
@@ -85,7 +84,6 @@ export function AppShell({
           {children}
         </main>
       </div>
-      <Disclaimer />
     </div>
   );
 }

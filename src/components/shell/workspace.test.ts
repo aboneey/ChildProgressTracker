@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { TAB_LABELS, visibleTabIds, workspaceTabs } from "./workspace.ts";
+import { completedSteps, TAB_LABELS, visibleTabIds, workspaceTabs } from "./workspace.ts";
 
 test("the tab names match the intake and settings mockups, with the fourth renamed Progress Reports", () => {
   assert.equal(TAB_LABELS.proforma, "1. Student Proforma (Intake)");
@@ -29,10 +29,11 @@ test("the settings step points at the settings section of the child's page", () 
   assert.equal(settings?.href, "/children/c%201/settings");
 });
 
-test("Progress Reports has no link until it is built", () => {
-  const progress = workspaceTabs("SPECIALIST", "c1", "plans").find((tab) => tab.id === "progress");
-  assert.ok(progress);
-  assert.equal(progress.href, undefined);
+test("Progress Reports opens for the child's specialist, and has no link for an administrator", () => {
+  const hrefFor = (role: "SPECIALIST" | "ADMIN") =>
+    workspaceTabs(role, "c1", "proforma").find((tab) => tab.id === "progress")?.href;
+  assert.equal(hrefFor("SPECIALIST"), "/children/c1/reports");
+  assert.equal(hrefFor("ADMIN"), undefined);
 });
 
 test("exactly the tab that matches the current page is marked current", () => {
@@ -41,4 +42,14 @@ test("exactly the tab that matches the current page is marked current", () => {
     tabs.filter((tab) => tab.current).map((tab) => tab.id),
     ["plans"],
   );
+});
+
+test("the proforma is done when complete, and the settings when every enrolled service has a therapist", () => {
+  const withTherapist = { therapists: [{}] };
+  const without = { therapists: [] };
+  assert.deepEqual(completedSteps({ intakeStatus: "COMPLETE", therapies: [withTherapist] }), ["proforma", "settings"]);
+  assert.deepEqual(completedSteps({ intakeStatus: "DRAFT", therapies: [withTherapist, without] }), []);
+  assert.deepEqual(completedSteps({ intakeStatus: "COMPLETE", therapies: [] }), ["proforma"]);
+  const tabs = workspaceTabs("SPECIALIST", "c1", "plans", ["proforma"]);
+  assert.deepEqual(tabs.filter((tab) => tab.done).map((tab) => tab.id), ["proforma"]);
 });

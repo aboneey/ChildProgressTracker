@@ -26,6 +26,7 @@ services:
       SESSION_MAX_HOURS: "12"
       SESSION_COOKIE_SECURE: "false"
       FIELD_ENCRYPTION_KEY: ${FIELD_ENCRYPTION_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ADMIN_EMAIL: admin@center.local
       ADMIN_PASSWORD: local-admin-pass
       ADMIN_NAME: Center Admin

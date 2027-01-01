@@ -94,6 +94,18 @@ A child's specialist creates and edits that child's therapy plan for the current
 - A goal that is typed in is kept as text for that plan only; it does not join the list.
 - The plan is a draft that can be changed at any time. **Approval is not built yet.**
 
+### Progress reports (`/children/<id>/reports/<month>`)
+
+A child's specialist writes a report for parents from a locked month, edits it, approves it and downloads the PDF. The results come from the locked month and cannot be edited.
+
+**Write with AI** appears when `ANTHROPIC_API_KEY` is set for the app (in `.env` beside `docker-compose.yml`, never in git). Without it, the first draft is put together from the results by fixed rules.
+
+- The model is Claude Opus 5.6. Anthropic keeps requests to it for 30 days.
+- Sent: service names, catalogue goal titles, and each goal's result. The child is `[CHILD]`.
+- Never sent: names of the child, family or staff, date of birth, age, admission number, branch, month, and specialist notes. A goal typed for one child is sent as a placeholder such as `[G2]`, and its wording is put back on this server.
+- `src/server/reports/ai-request.ts` decides what is sent, and its tests check it.
+- An AI draft is only a draft: nothing reaches a PDF until the specialist approves it.
+
 ## Tests and checks
 
 ```bash
