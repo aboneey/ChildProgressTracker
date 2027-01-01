@@ -5,8 +5,8 @@ import { StatusPill } from "@/components/shell/status-pill";
 import { saveActiveGoals, savePlan } from "@/server/plans/actions";
 
 // The setup screen for a draft plan (Initial Monthly Plan mockup). One tab per enrolled service. Each tab has
-// the service's goal catalogue on the left, and the goals chosen for the month on the right. The fields keep the
-// names the save action reads, so the rules for therapists and goals are the same as before.
+// the service's goal catalogue as cards in two columns, and an added goal is marked on its own card. The fields keep
+// the names the save action reads, so the rules for therapists and goals are the same as before.
 
 export type SetupChoice = { userId: string; name: string; active: boolean };
 export type SetupGoal = { id: string; title: string; active: boolean };
@@ -18,8 +18,6 @@ export type SetupSession = {
   catalogue: SetupGoal[];
   placedGoalIds: string[];
   typedGoals: string[];
-  /** Where the goals already in the plan start, by catalogue goal id or by typed title. */
-  baselines: Record<string, number>;
 };
 
 function linesOf(text: string): string[] {
@@ -27,6 +25,49 @@ function linesOf(text: string): string[] {
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
+}
+
+// One goal. "+ Add" only adds and "Remove" only removes; the card itself does nothing when clicked.
+function GoalCard({
+  title,
+  added,
+  custom = false,
+  onAdd,
+  onRemove,
+}: {
+  title: string;
+  added: boolean;
+  custom?: boolean;
+  onAdd?: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <li className={added ? "setup-goal is-added" : "setup-goal"}>
+      <span className="setup-goal-title">
+        {title} {custom ? <StatusPill variant="custom">Custom</StatusPill> : null}
+      </span>
+      {added ? <span className="setup-added">✓ Added</span> : null}
+      {/* One button for both states, so keyboard focus stays on the card. The second click of a double-click on
+          "+ Add" lands on "Remove", so it is ignored. */}
+      <button
+        type="button"
+        className="button secondary"
+        aria-label={`${added ? "Remove" : "Add"} ${title}`}
+        onClick={(event) => {
+          if (event.detail > 1) {
+            return;
+          }
+          if (added) {
+            onRemove();
+          } else {
+            onAdd?.();
+          }
+        }}
+      >
+        {added ? "Remove" : "+ Add"}
+      </button>
+    </li>
+  );
 }
 
 export function PlanSetupForm({
@@ -58,14 +99,17 @@ export function PlanSetupForm({
   const missing = sessions.filter((session) => !therapists[session.sessionId]);
   const noChoices = missing.filter((session) => session.choices.length === 0);
 
-  const toggle = (sessionId: string, goalId: string) =>
+  const addGoal = (sessionId: string, goalId: string) =>
     setPicked((current) => {
       const chosen = current[sessionId] ?? [];
-      return {
-        ...current,
-        [sessionId]: chosen.includes(goalId) ? chosen.filter((id) => id !== goalId) : [...chosen, goalId],
-      };
+      return chosen.includes(goalId) ? current : { ...current, [sessionId]: [...chosen, goalId] };
     });
+
+  const removeGoal = (sessionId: string, goalId: string) =>
+    setPicked((current) => ({
+      ...current,
+      [sessionId]: (current[sessionId] ?? []).filter((id) => id !== goalId),
+    }));
 
   const removeCustom = (sessionId: string, index: number) =>
     setTyped((current) => ({
@@ -120,9 +164,10 @@ export function PlanSetupForm({
 
       {sessions.map((session, index) => {
         const chosen = picked[session.sessionId] ?? [];
-        const customLines = linesOf(typed[session.sessionId] ?? "");
+        const customGoals = linesOf(typed[session.sessionId] ?? "")
+          .map((title, position) => ({ title, position }))
+          .filter((goal) => goal.title.toLowerCase().includes(needle));
         const catalogue = session.catalogue.filter((goal) => goal.title.toLowerCase().includes(needle));
-        const selectedGoals = session.catalogue.filter((goal) => chosen.includes(goal.id));
         return (
           <section key={session.sessionId} role="tabpanel" hidden={index !== active} className="setup-pane">
             <input type="hidden" name="sessionId" value={session.sessionId} />
@@ -148,101 +193,62 @@ export function PlanSetupForm({
               <p className="hint">No therapist works with the child on {session.serviceName} yet. Choose one in Settings.</p>
             ) : null}
 
-            <div className="setup-columns">
-              <div className="setup-panel">
-                <h2>Master goal catalogue</h2>
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder={`Search ${session.serviceName} goals`}
-                  aria-label={`Search ${session.serviceName} goals`}
+            {/* One posted field per added goal, apart from the cards, so a goal hidden by the search is still saved. */}
+            {chosen.map((goalId) => (
+              <input key={goalId} type="hidden" name={`goal_${session.sessionId}`} value={goalId} />
+            ))}
+
+            <div className="setup-panel">
+              <h2 aria-live="polite">
+                Master goal catalogue · {countFor(session.sessionId)} added
+              </h2>
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={`Search ${session.serviceName} goals`}
+                aria-label={`Search ${session.serviceName} goals`}
+              />
+              {session.catalogue.length === 0 ? (
+                <p className="hint">
+                  No goals for {session.serviceName} yet. An administrator adds them on the Therapies screen. You can
+                  create a goal below in the meantime.
+                </p>
+              ) : catalogue.length === 0 && customGoals.length === 0 ? (
+                <p className="hint">No goals match this search.</p>
+              ) : null}
+              {catalogue.length > 0 || customGoals.length > 0 ? (
+                <ul className="setup-list">
+                  {catalogue.map((goal) => (
+                    <GoalCard
+                      key={goal.id}
+                      title={goal.active ? goal.title : `${goal.title} · Retired`}
+                      added={chosen.includes(goal.id)}
+                      onAdd={() => addGoal(session.sessionId, goal.id)}
+                      onRemove={() => removeGoal(session.sessionId, goal.id)}
+                    />
+                  ))}
+                  {customGoals.map(({ title, position }) => (
+                    <GoalCard
+                      key={`custom-${position}`}
+                      title={title}
+                      custom
+                      added
+                      onRemove={() => removeCustom(session.sessionId, position)}
+                    />
+                  ))}
+                </ul>
+              ) : null}
+              <label>
+                Create custom goal <span className="hint">(one per line)</span>
+                <textarea
+                  name={`custom_${session.sessionId}`}
+                  rows={3}
+                  value={typed[session.sessionId] ?? ""}
+                  onChange={(event) => setTyped((current) => ({ ...current, [session.sessionId]: event.target.value }))}
                 />
-                {session.catalogue.length === 0 ? (
-                  <p className="hint">
-                    No goals for {session.serviceName} yet. An administrator adds them on the Therapies screen. You can
-                    create a goal below in the meantime.
-                  </p>
-                ) : catalogue.length === 0 ? (
-                  <p className="hint">No goals match this search.</p>
-                ) : (
-                  <ul className="setup-list">
-                    {catalogue.map((goal) => {
-                      const added = chosen.includes(goal.id);
-                      return (
-                        <li key={goal.id}>
-                          <label className={added ? "setup-goal is-added" : "setup-goal"}>
-                            <input
-                              type="checkbox"
-                              name={`goal_${session.sessionId}`}
-                              value={goal.id}
-                              checked={added}
-                              onChange={() => toggle(session.sessionId, goal.id)}
-                            />
-                            <span>
-                              {goal.title}
-                              {goal.active ? "" : " · Retired"}
-                            </span>
-                            <span className="setup-add">{added ? "✓ Added" : "+ Add"}</span>
-                          </label>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-                <label>
-                  Create custom goal <span className="hint">(one per line)</span>
-                  <textarea
-                    name={`custom_${session.sessionId}`}
-                    rows={3}
-                    value={typed[session.sessionId] ?? ""}
-                    onChange={(event) =>
-                      setTyped((current) => ({ ...current, [session.sessionId]: event.target.value }))
-                    }
-                  />
-                </label>
-              </div>
-
-              <div className="setup-panel">
-                <h2>
-                  Selected goals for {heading} ({countFor(session.sessionId)})
-                </h2>
-                {selectedGoals.length === 0 && customLines.length === 0 ? (
-                  <p className="hint">No goals chosen yet. Add goals from the catalogue.</p>
-                ) : (
-                  <ul className="setup-list">
-                    {selectedGoals.map((goal) => (
-                      <li key={goal.id} className="setup-selected">
-                        <span>
-                          {goal.title} <StatusPill variant="catalog">Catalog</StatusPill>
-                        </span>
-                        <span className="hint">Baseline {session.baselines[goal.id] ?? 0}% · 10% steps</span>
-                        <button type="button" className="button secondary" onClick={() => toggle(session.sessionId, goal.id)}>
-                          Remove
-                        </button>
-                      </li>
-                    ))}
-                    {customLines.map((title, position) => (
-                      <li key={`custom-${position}`} className="setup-selected">
-                        <span>
-                          {title} <StatusPill variant="custom">Custom</StatusPill>
-                        </span>
-                        <span className="hint">Baseline {session.baselines[title] ?? 0}% · 10% steps</span>
-                        <button
-                          type="button"
-                          className="button secondary"
-                          onClick={() => removeCustom(session.sessionId, position)}
-                        >
-                          Remove
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+              </label>
             </div>
-
-
           </section>
         );
       })}

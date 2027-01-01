@@ -86,3 +86,12 @@ test("the draft plan uses the setup screen, with one tab per service and the sav
     assert.match(setup, new RegExp(field), `the setup screen does not post ${field}`);
   }
 });
+
+test("the setup screen marks added goals on the catalogue cards, with no second list", () => {
+  const setup = source("../../app/(portal)/children/plan-setup-form.tsx");
+  assert.match(setup, /Master goal catalogue · \{countFor\(session\.sessionId\)\} added/);
+  assert.doesNotMatch(setup, /Selected goals|Baseline|10% steps|variant="catalog"/);
+  assert.doesNotMatch(setup, /type="checkbox"/, "a card is not clickable; only its button adds or removes");
+  // Every added goal is posted from the full list, not from the cards the search leaves on screen.
+  assert.match(setup, /chosen\.map\(\(goalId\) => \(\s*<input key=\{goalId\} type="hidden" name=\{`goal_\$\{session\.sessionId\}`\}/);
+});

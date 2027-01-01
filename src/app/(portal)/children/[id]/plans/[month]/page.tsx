@@ -97,9 +97,6 @@ export default async function TherapyPlanPage({
             .map((goal) => ({ id: goal.id, title: goal.title, active: goal.active })),
           placedGoalIds: session.goals.flatMap((goal) => (goal.goalId ? [goal.goalId] : [])),
           typedGoals: session.goals.filter((goal) => goal.goalId === null).map((goal) => goal.title),
-          baselines: Object.fromEntries(
-            session.goals.map((goal) => [goal.goalId ?? goal.title, goal.baselinePercent]),
-          ),
         };
       })
     : [];

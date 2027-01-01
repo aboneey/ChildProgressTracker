@@ -1329,7 +1329,7 @@ details .form {
   font-weight: 650;
 }
 
-/* Initial monthly plan setup: service tabs, a goal catalogue and the goals chosen for the month side by side. */
+/* Initial monthly plan setup: service tabs, and the goal catalogue as cards in two columns. */
 .plan-setup {
   display: grid;
   gap: 16px;
@@ -1368,18 +1368,6 @@ details .form {
   gap: 14px;
 }
 
-.setup-columns {
-  display: grid;
-  gap: 14px;
-}
-
-@media (min-width: 800px) {
-  .setup-columns {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
-  }
-}
-
 .setup-panel {
   display: grid;
   gap: 10px;
@@ -1402,27 +1390,26 @@ details .form {
   list-style: none;
 }
 
+@media (min-width: 800px) {
+  .setup-list {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
 .setup-goal {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
+  gap: 8px 12px;
   padding: 8px 10px;
-  border: 1px solid var(--control-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  cursor: pointer;
 }
 
-.setup-goal input {
-  width: auto;
-  min-height: 0;
-  margin: 0;
-  accent-color: var(--accent);
-}
-
-.setup-goal span:nth-child(2) {
-  flex: 1 1 auto;
+.setup-goal-title {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .setup-goal.is-added {
@@ -1430,24 +1417,10 @@ details .form {
   background: var(--color-primary-50);
 }
 
-.setup-add {
-  color: var(--color-slate-600);
+.setup-added {
+  color: var(--accent-text);
   font-size: 0.875rem;
   font-weight: 650;
-}
-
-.setup-selected {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-}
-
-.setup-selected > span:first-child {
-  flex: 1 1 100%;
 }
 
 /* Tracking view goal card: the title, baseline and status on one line; the progress bar and its buttons on one line. */
