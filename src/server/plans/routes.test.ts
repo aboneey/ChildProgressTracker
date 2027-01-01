@@ -87,6 +87,14 @@ test("the draft plan uses the setup screen, with one tab per service and the sav
   }
 });
 
+test("the setup screen adds a custom goal from a button, not a box of lines", () => {
+  const setup = source("../../app/(portal)/children/plan-setup-form.tsx");
+  assert.match(setup, /Add custom goal/);
+  assert.doesNotMatch(setup, /one per line|<textarea/);
+  assert.match(setup, /type="hidden" name=\{`custom_\$\{session\.sessionId\}`\}/);
+  assert.match(setup, /onSubmit=\{stopIfUnfinished\}/);
+});
+
 test("the setup screen marks added goals on the catalogue cards, with no second list", () => {
   const setup = source("../../app/(portal)/children/plan-setup-form.tsx");
   assert.match(setup, /Master goal catalogue · \{countFor\(session\.sessionId\)\} added/);
